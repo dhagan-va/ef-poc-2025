@@ -10,7 +10,7 @@ Create .NET C# application using EdiFabric to ingest sample 837 EDI file, store 
 
 #### 1. Setup Project
 
-- Create .NET 8 console/web application
+- Create .NET 10 console/web application
 - Add EdiFabric NuGet packages
 - Configure SQL Server Express connection
 - Use Entity Framework Core (If you do it correctly it will generate the whole DB structure for you when you migrate)
