@@ -63,7 +63,6 @@ namespace EdiConsole.Persistence.Migrations
                             b1.IsRequired();
 
                             b1.Property<string>("Npi")
-                                .IsRequired()
                                 .HasMaxLength(80)
                                 .HasColumnType("nvarchar(80)");
 
@@ -186,7 +185,6 @@ namespace EdiConsole.Persistence.Migrations
                                 .HasColumnType("nvarchar(50)");
 
                             b1.Property<string>("MemberId")
-                                .IsRequired()
                                 .HasMaxLength(80)
                                 .HasColumnType("nvarchar(80)");
 
@@ -332,6 +330,11 @@ namespace EdiConsole.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(48)
                         .HasColumnType("nvarchar(48)");
+
+                    b.Property<string>("ProcedureCodeQualifier")
+                        .IsRequired()
+                        .HasMaxLength(2)
+                        .HasColumnType("nvarchar(2)");
 
                     b.Property<DateOnly>("ServiceDateFrom")
                         .HasColumnType("date");

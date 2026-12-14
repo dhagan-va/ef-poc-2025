@@ -108,7 +108,7 @@ public sealed class ClaimMapper : IClaimMapper
 
         return new BillingProvider
         {
-            Npi = X12Values.Required(nm1.ResponseContactIdentifier_09, "2010AA NM109 (billing provider NPI)"),
+            Npi = nm1.ResponseContactIdentifier_09,                 // situational: null when not sent
             Name = new PartyName
             {
                 LastOrOrganizationName = X12Values.Required(
@@ -142,7 +142,7 @@ public sealed class ClaimMapper : IClaimMapper
 
         return new Subscriber
         {
-            MemberId = X12Values.Required(nm1.ResponseContactIdentifier_09, "2010BA NM109 (member ID)"),
+            MemberId = nm1.ResponseContactIdentifier_09,            // situational: null when not sent
             Name = new PartyName
             {
                 LastOrOrganizationName = X12Values.Required(
@@ -255,6 +255,8 @@ public sealed class ClaimMapper : IClaimMapper
         return new ServiceLine
         {
             LineNumber = X12Values.Number<int>(loop2400.LX_ServiceLineNumber.AssignedNumber_01, "2400 LX01 (line number)"),
+            ProcedureCodeQualifier = X12Values.Required(
+                procedure.ProductorServiceIDQualifier_01, "2400 SV101-1 (procedure code qualifier)"),
             ProcedureCode = X12Values.Required(procedure.ProcedureCode_02, "2400 SV101-2 (procedure code)"),
             Modifier1 = procedure.ProcedureModifier_03,
             Modifier2 = procedure.ProcedureModifier_04,

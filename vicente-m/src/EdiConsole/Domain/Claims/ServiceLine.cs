@@ -9,7 +9,8 @@ public class ServiceLine
     public long ClaimId { get; set; }
 
     public int LineNumber { get; set; }                  // LX01
-    public required string ProcedureCode { get; set; }   // SV101-2 (SV101-1 = HC: CPT/HCPCS)
+    public required string ProcedureCodeQualifier { get; set; }  // SV101-1: ER, HC (CPT/HCPCS), IV, WK
+    public required string ProcedureCode { get; set; }   // SV101-2
     public string? Modifier1 { get; set; }               // SV101-3
     public string? Modifier2 { get; set; }               // SV101-4
     public string? Modifier3 { get; set; }               // SV101-5

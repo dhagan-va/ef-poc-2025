@@ -11,6 +11,7 @@ internal sealed class ServiceLineConfiguration : IEntityTypeConfiguration<Servic
     {
         builder.ToTable("ServiceLines");
 
+        builder.Property(l => l.ProcedureCodeQualifier).HasMaxLength(2);            // SV101-1: ER, HC, IV, WK
         builder.Property(l => l.ProcedureCode).HasMaxLength(48);                    // SV101-2
         builder.Property(l => l.Modifier1).HasMaxLength(2);                         // SV101-3..6
         builder.Property(l => l.Modifier2).HasMaxLength(2);

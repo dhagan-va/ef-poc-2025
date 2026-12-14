@@ -62,6 +62,32 @@ public sealed class ClaimMapperTests(ParsedSamples samples) : IClassFixture<Pars
     }
 
     [Fact]
+    public void Maps_a_missing_NPI_and_member_ID_as_null()
+    {
+        // The guide marks NM108 and NM109 situational in 2010AA (pp. 6–7) and 2010BA (p. 11), so a valid file may have
+        // neither. The fixture's tree is shared by this class's tests, so the IDs are put back afterwards.
+        var loop2000A = samples.SubscriberIsPatient.Loop2000A[0];
+        var provider = loop2000A.AllNM1.Loop2010AA.NM1_BillingProviderName;
+        var subscriber = loop2000A.Loop2000B[0].AllNM1.Loop2010BA.NM1_SubscriberName;
+        var sent = (provider.IdentificationCodeQualifier_08, provider.ResponseContactIdentifier_09,
+            subscriber.IdentificationCodeQualifier_08, subscriber.ResponseContactIdentifier_09);
+        try
+        {
+            provider.IdentificationCodeQualifier_08 = provider.ResponseContactIdentifier_09 = null;
+            subscriber.IdentificationCodeQualifier_08 = subscriber.ResponseContactIdentifier_09 = null;
+
+            var claim = FirstClaim(samples.SubscriberIsPatient);
+
+            Assert.Equal((null, null), (claim.BillingProvider.Npi, claim.Subscriber.MemberId));
+        }
+        finally
+        {
+            (provider.IdentificationCodeQualifier_08, provider.ResponseContactIdentifier_09,
+                subscriber.IdentificationCodeQualifier_08, subscriber.ResponseContactIdentifier_09) = sent;
+        }
+    }
+
+    [Fact]
     public void Copies_subscriber_into_patient_when_there_is_no_2000C()
     {
         var claim = FirstClaim(samples.SubscriberIsPatient);
@@ -98,6 +124,7 @@ public sealed class ClaimMapperTests(ParsedSamples samples) : IClassFixture<Pars
         var line = Assert.Single(FirstClaim(samples.SubscriberIsPatient).ServiceLines);
 
         Assert.Equal(1, line.LineNumber);                           // LX01
+        Assert.Equal("HC", line.ProcedureCodeQualifier);            // SV101-1
         Assert.Equal("99213", line.ProcedureCode);                  // SV101-2
         Assert.Null(line.Modifier1);
         Assert.Equal(140m, line.Charge);                            // SV102
