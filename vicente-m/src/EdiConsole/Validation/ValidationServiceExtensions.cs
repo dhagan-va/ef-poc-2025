@@ -24,6 +24,9 @@ public static class ValidationServiceExtensions
         services.AddSingleton<ITransactionValidator, TransactionValidator>();
         services.AddSingleton<EdiFabricValidator>();
         services.AddSingleton<TransactionWalk>();
+        services.AddSingleton<IValidationRule<SubscriberScope>, SubscriberPatientIsPersonRule>();      // once per subscriber
+        services.AddSingleton<IValidationRule<SubscriberScope>, SubscriberPatientDemographicsRule>();  // once per subscriber
+        services.AddSingleton<IValidationRule<SubscriberScope>, SubscriberIdRequiredRule>();           // once per subscriber
 
         return services;
     }

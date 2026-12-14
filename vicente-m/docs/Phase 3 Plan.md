@@ -82,27 +82,10 @@ holds the loop at its level (`Loop`), its parent, and shortcuts to the levels ab
 `IsValid` reported missing (`ReportedMissing`, as labels such as "2300 HI") and the transaction's `SegmentIndex`
 (`Segments`). A claim's scope, and its lines', give the claim's CLM01 to the issue helpers.
 
-A simple rule, from step 3. It has no loop: it checks the one subscriber it's given.
-
-```csharp
-// SNIP 4: a subscriber who is a person (NM102 = 1) needs a member ID (NM109).
-public sealed class SubscriberIdRequiredRule : IValidationRule<SubscriberScope>
-{
-    public byte? SnipLevel => 4;
-
-    public IEnumerable<ValidationIssue> Check(SubscriberScope scope)
-    {
-        if (scope.Loop.AllNM1?.Loop2010BA?.NM1_SubscriberName is not { } nm1)
-            yield break;                                          // no NM1, so no NM102: nothing to judge
-        if (nm1.EntityTypeQualifier_02 == "1" && string.IsNullOrEmpty(nm1.ResponseContactIdentifier_09))
-            yield return scope.Issue(nm1, 9, "SubscriberIdMissing",
-                "the member ID is required when NM102 = 1 (a person).");
-    }
-}
-```
-
-`scope.Issue(nm1, 9, …)` points the issue at that NM1's 9th element the way `IsValid` points its errors: the segment,
-its position and its loop. See "Where an issue points" below.
+A simple rule, from step 3:
+[`SubscriberIdRequiredRule`](../src/EdiConsole/Validation/Transactions/SubscriberIdRequiredRule.cs). It has no loop: it
+checks the one subscriber it's given. Its `scope.Issue(nm1, 9, …)` points the issue at that NM1's 9th element the way
+`IsValid` points its errors: the segment, its position and its loop. See "Where an issue points" below.
 
 **How a rule reaches other data.** Data from the file starts at the rule's scope; everything else comes through its
 constructor:
@@ -312,6 +295,12 @@ in "Our rules".
 - A rule with nothing to judge returns no issues: with no NM1 there's no NM102, so the subscriber ID rule says nothing.
 - A rule that requires a segment reports it missing: "SBR02 `18` → subscriber DMG present" does. (`IsValid` never
   reports a missing situational segment.)
+- A rule doesn't report what `IsValid` reports on the same element: NM108 without NM109 is a broken pair, which
+  `IsValid` reports on NM109, so the member ID rule reports only a person with neither.
+- Each condition in a rule says what it leaves to `IsValid` and names the test that shows it, which runs the app's
+  validator with a row for each case (the form is in
+  [IValidationRule.Check](../src/EdiConsole/Validation/IValidationRule.cs)). For example, the member ID rule's finding
+  lists the broken pair as `IsValid`'s, and its test has that row.
 - If `IsValid` throws, the transaction is rejected with one issue, and our rules don't run on it. (At SNIP 3 and 4
   it throws on a claim left with no service lines; see
   [IsValidThrowsTests](../tests/EdiConsole.Tests/InterestingThingsAboutEdiFabric/IsValidThrowsTests.cs).)
@@ -340,6 +329,6 @@ in "Our rules".
 
 ## Notes on the guide
 
-- ISA08 says `161264154` and GS03 says `161216454`. Meritain's 837I guide uses `161216454` for both, so this is
-  probably a typo: confirm it before configuring.
+- ISA08 says `161264154` and GS03 says `161216454`. They may differ on purpose, or one may be a typo: confirm both
+  with Meritain before configuring.
 - Meritain sends 999 acknowledgments, and 277CA ones on request. We don't produce acknowledgments in this phase.

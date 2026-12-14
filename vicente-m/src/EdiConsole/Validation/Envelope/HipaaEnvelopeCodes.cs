@@ -6,10 +6,11 @@ namespace EdiConsole.Validation.Envelope;
 /// </summary>
 /// <remarks>
 /// <para>
-/// The official source is X12's TR3 005010X222A1, which X12 sells. These values were checked against two free payer
-/// guides instead: the ISA/GS table of Meritain Health's 837I companion guide (ISA05/ISA07, ISA12, ISA15, GS01, GS07)
-/// and UnitedHealthcare's 837P companion guide, §5.2–5.3 (GS08). A payer's guide can narrow HIPAA's lists but never
-/// widen them, so the guides prove these values are allowed, not that nothing else is.
+/// The official source is X12's TR3 005010X222A1, which X12 sells. These values are checked against a free payer guide
+/// instead: the ISA/GS table of Meritain Health's 837P companion guide v2.0, pp. 3–4 (ISA05, ISA12, ISA15, GS01, GS07,
+/// GS08). Its ISA07 allows only 30: that's Meritain narrowing the list further, a partner rule (SNIP 7). A payer's
+/// guide can narrow HIPAA's lists but never widen them, so the guide proves these values are allowed, not that nothing
+/// else is.
 /// </para>
 /// <para>
 /// EdiFabric takes a list by the name of its code-list class, not by element: ISA05 and ISA07 both use

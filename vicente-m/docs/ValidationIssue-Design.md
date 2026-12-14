@@ -16,6 +16,7 @@
 5. [Other problems in the pipeline](#5-other-problems-in-the-pipeline)
 6. [Duplicates: no rows at all](#6-duplicates-no-rows-at-all)
 7. [Envelope rows](#7-envelope-rows)
+8. [Rows from our transaction rules](#8-rows-from-our-transaction-rules)
 
 ## 1. The tree EdiFabric reports
 
@@ -184,7 +185,7 @@ IngestionService.IngestAsync(file)                           Code stored
 ├─ Validate the 837P: TransactionValidator
 │     ├─ EdiFabric's IsValid: invalid ...................... EdiFabric's codes (§1–§4)
 │     ├─ IsValid throws instead (SNIP 3–4) ................. NotValidated, and our rules don't run
-│     └─ then our rules, in one walk (none registered yet) . their own codes
+│     └─ then our rules, in one walk ....................... their own codes (§8)
 │
 ├─ Map it to claims: ClaimMapper
 │     └─ a value the model needs is missing ................ UnmappableTransaction
@@ -210,8 +211,8 @@ files have GS08 values that aren't on HIPAA's list, so they stop at the envelope
 
 None of these problems points at a segment or an element, so they only use the top of the row: **with ST02 they look
 like transaction-level rows; without it, they point at the file as a whole.** The shape can't tell `UnsupportedTransaction`
-(ours) from `SegmentsCountNotMatching` (EdiFabric's), so **`Code` is what tells the source apart**: these six codes
-and the envelope's (§7) are ours, and any other code is EdiFabric's. That's why `Code` is a string and not an enum.
+(ours) from `SegmentsCountNotMatching` (EdiFabric's), so **`Code` is what tells the source apart**: these six codes,
+the envelope's (§7) and our rules' (§8) are ours, and any other code is EdiFabric's. That's why `Code` is a string and not an enum.
 
 The full key, with the file level and the envelope added:
 
@@ -220,8 +221,8 @@ The full key, with the file level and the envelope added:
 | any | `ISA`, `IEA`, `GS` or `GE` | any | **the envelope** (§7) | the envelope's codes; EdiFabric's element codes |
 | □ | □ | □ | **the file**: no transaction identified | `EmptyFile`, `UnexpectedItem`; `Unreadable` when no ST02 was found |
 | ■ | □ | □ | **one transaction** | EdiFabric's transaction codes, `UnsupportedTransaction`, `Unreadable`, `NotValidated`, `UnmappableTransaction` |
-| ■ | ■ | □ | **one segment** | EdiFabric's segment codes |
-| ■ | ■ | ■ | **one element** | EdiFabric's element codes |
+| ■ | ■ | □ | **one segment** | EdiFabric's segment codes; our rules' missing segments (§8) |
+| ■ | ■ | ■ | **one element** | EdiFabric's element codes; our rules' codes (§8) |
 
 The same rule in SQL:
 
@@ -352,3 +353,39 @@ Worth knowing:
   With `Ingestion:StopOnEnvelopeIssues=false` they're validated too. A copy of
   `837-sample-file-unexpected-segment.edi` with IEA02 changed gets 1 row by default, and 4 with the setting off: the
   envelope row plus the three of §4.
+
+## 8. Rows from our transaction rules
+
+After `IsValid`, our rules check each 837P in one walk through it
+([`TransactionValidator`](../src/EdiConsole/Validation/Transactions/TransactionValidator.cs); see
+[The walk](Phase%203%20Plan.md#the-walk)). Their rows fill the same columns as EdiFabric's, so the key (§5) reads them
+the same way: a missing segment is a segment row, a wrong value an element row.
+
+| Column | In a rule's row |
+|---|---|
+| `TransactionSetControlNumber` | the transaction's ST02 |
+| `PatientControlNumber` | the claim's CLM01 when the issue is in a claim or one of its service lines; null above, as for a subscriber |
+| `Segment`, `SegmentPosition`, `LoopId` | the segment, numbered as `IsValid` numbers its errors (ST is 1), and its loop. A missing segment gets the position right after the segment before it, as `IsValid` gives one |
+| `ElementPosition` | the element at fault; null for a missing segment |
+| `Message` | for an element, the location first, as in EdiFabric's rows: `NM102: …` |
+
+The codes are in [`TransactionCodes`](../src/EdiConsole/Validation/Transactions/TransactionCodes.cs). The examples come
+from an edited copy of `837p-sample.edi` (2026-12-11): subscriber 1 made an organization without a DMG, subscriber 2
+left without a member ID.
+
+| Code | SNIP | `Segment`, element | When | Example: position, loop, message |
+|---|---|---|---|---|
+| `SubscriberPatientNotPerson` | 4 | `NM1`, 2 | the subscriber is the patient (SBR02 = 18) but isn't a person | 13, `2010BA`: "NM102: is 2, but the subscriber is the patient (SBR02 = 18), so the subscriber must be a person (1)." |
+| `SubscriberDemographicsMissing` | 4 | `DMG` | the subscriber is the patient and has no DMG | 16, `2010BA`: "DMG is missing in 2010BA: it's required when the subscriber is the patient (SBR02 = 18), for the patient's birth date and gender." |
+| `SubscriberIdMissing` | 4 | `NM1`, 9 | the subscriber is a person with neither NM108 nor NM109 | 27, `2010BA`: "NM109: the member ID is missing: NM108 and NM109 are required when the subscriber is a person (NM102 = 1)." |
+
+Worth knowing:
+
+- **A rule doesn't repeat `IsValid`.** NM108 without NM109 is a broken pair, which `IsValid` reports on NM109
+  (`ConditionalRequiredDataElementMissing`), so `SubscriberIdMissing` is only for neither. In the same way,
+  `SubscriberPatientNotPerson` is only for NM102 = 2: an empty NM102, or one off the list, is `IsValid`'s. A subscriber
+  with no name loop at all is `IsValid`'s too (`RequiredSegmentMissing` with `Segment` `2010BA`): no rule reports
+  inside it.
+- **A structural error stops the rules that compare values** for that transaction (the gate): its rows are then
+  EdiFabric's only. All three rules above are of that kind.
+- **Each rule runs from its SNIP level.** At the default level, 4, all three run; at 1–3, none does.

@@ -22,5 +22,23 @@ public interface IValidationRule<in TScope>
     bool SkipOnStructuralError => true;
 
     /// <summary>Checks one scope. Returns no issues when everything is right, or when there's nothing to judge.</summary>
+    /// <remarks>
+    /// Comment each condition in an implementation the same way:
+    /// <list type="bullet">
+    /// <item><c>Guard:</c> and what must hold for the rule to go on, or <c>Finding:</c> and what it reports, with why
+    /// <c>IsValid</c> accepts that;</item>
+    /// <item>a line for each case the condition doesn't report, saying who does (<c>IsValid</c>, with its code) or that
+    /// it isn't an error;</item>
+    /// <item><c>Test:</c> the test that backs it, with a row for each case. It runs the validator as the app registers
+    /// it, so it shows who reports each case, and that it's reported once.</item>
+    /// </list>
+    /// For example:
+    /// <code>
+    /// // Guard: the subscriber is the patient (SBR02 = 18).
+    /// // - SBR02 empty: not an error: the patient is a dependent (2000C).
+    /// // - no SBR: IsValid reports it (RequiredSegmentMissing).
+    /// // Test: Only_a_subscriber_who_is_the_patient_is_judged_by_the_patient_rules
+    /// </code>
+    /// </remarks>
     IEnumerable<ValidationIssue> Check(TScope scope);
 }
