@@ -1,13 +1,11 @@
 using EdiConsole.Domain.Tracking;
 using EdiConsole.Tests.Support;
-using EdiConsole.Validation;
 using EdiConsole.Validation.Transactions;
 using EdiFabric.Core.ErrorCodes;
 using EdiFabric.Core.Model.Edi;
 using EdiFabric.Core.Model.Edi.ErrorContexts;
 using EdiFabric.Core.Model.Edi.X12;
 using EdiFabric.Templates.Hipaa5010;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace EdiConsole.Tests.Validation.Transactions;
 
@@ -188,10 +186,7 @@ public sealed class SubscriberRulesTests
     // the second subscriber's HL. The second has no SBR or 2010BA, which IsValid reports too.
     private static IReadOnlyList<ValidationIssue> AppIssuesAboutTheFirstSubscriber(TS837P tree)
     {
-        var services = new ServiceCollection();
-        services.AddLogging();
-        services.AddValidation();
-        var validator = services.BuildServiceProvider().GetRequiredService<ITransactionValidator>();
+        var validator = AppValidation.TransactionValidator();
         var second = new SegmentIndex(tree)[tree.Loop2000A[0].Loop2000B[1].HL_SubscriberHierarchicalLevel].Position;
 
         return [.. validator.Validate(tree, new ISA(), new GS(), snipLevel: 4).Where(issue => issue.SegmentPosition < second)];

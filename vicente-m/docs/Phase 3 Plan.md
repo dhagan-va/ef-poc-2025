@@ -105,46 +105,10 @@ constructor:
 Context that isn't a level of its own, such as the dependent (2000C) a claim is for, is passed in by the walk:
 `ClaimScope.Patient`.
 
-A rule that climbs, also from step 3. It runs once per service line, and reads its claim's diagnoses through
-`scope.Claim`:
-
-```csharp
-// SNIP 4: every SV107 pointer must refer to a diagnosis the claim has (HI01–HI12).
-public sealed class DiagnosisPointerRule : IValidationRule<ServiceLineScope>
-{
-    public byte? SnipLevel => 4;
-
-    public IEnumerable<ValidationIssue> Check(ServiceLineScope scope)
-    {
-        if (scope.Loop.SV1_ProfessionalService is not { CompositeDiagnosisCodePointer_07: { } sv107 } sv1)
-            yield break;                                          // no pointers: nothing to judge
-
-        var hi = scope.Claim.Loop.AllHI?.HI_HealthCareDiagnosisCode;                    // up: the claim's HI
-        if (hi is null && scope.Transaction.ReportedMissing.Contains("2300 HI"))
-            yield break;                                          // IsValid has reported the missing HI
-
-        C022?[] diagnoses = new C022?[12];                        // no HI: the claim has no diagnosis
-        if (hi is not null)
-            diagnoses =
-            [
-                hi.HealthCareCodeInformation_01, hi.HealthCareCodeInformation_02, hi.HealthCareCodeInformation_03,
-                hi.HealthCareCodeInformation_04, hi.HealthCareCodeInformation_05, hi.HealthCareCodeInformation_06,
-                hi.HealthCareCodeInformation_07, hi.HealthCareCodeInformation_08, hi.HealthCareCodeInformation_09,
-                hi.HealthCareCodeInformation_10, hi.HealthCareCodeInformation_11, hi.HealthCareCodeInformation_12,
-            ];
-        string?[] pointers =
-        [
-            sv107.DiagnosisCodePointer_01, sv107.DiagnosisCodePointer_02,
-            sv107.DiagnosisCodePointer_03, sv107.DiagnosisCodePointer_04,
-        ];
-
-        for (var i = 0; i < pointers.Length; i++)                 // a non-number is EdiFabric's to report
-            if (byte.TryParse(pointers[i], out var n) && (n is < 1 or > 12 || diagnoses[n - 1] is null))
-                yield return scope.Issue(sv1, 7, "InvalidDiagnosisPointer",
-                    $"points to diagnosis {n}, which the claim doesn't have.", component: i + 1);
-    }
-}
-```
+A rule that climbs, also from step 3:
+[`DiagnosisPointerRule`](../src/EdiConsole/Validation/Transactions/DiagnosisPointerRule.cs). It runs once per service
+line, and reads its claim's diagnoses through `scope.Claim`. When the claim has no HI, it looks for "2300 HI" in
+`scope.Transaction.ReportedMissing`.
 
 **When a segment a rule reads is missing**, the rule does one of three things:
 

@@ -27,6 +27,7 @@ public static class ValidationServiceExtensions
         services.AddSingleton<IValidationRule<SubscriberScope>, SubscriberPatientIsPersonRule>();      // once per subscriber
         services.AddSingleton<IValidationRule<SubscriberScope>, SubscriberPatientDemographicsRule>();  // once per subscriber
         services.AddSingleton<IValidationRule<SubscriberScope>, SubscriberIdRequiredRule>();           // once per subscriber
+        services.AddSingleton<IValidationRule<ServiceLineScope>, DiagnosisPointerRule>();             // once per service line
 
         return services;
     }

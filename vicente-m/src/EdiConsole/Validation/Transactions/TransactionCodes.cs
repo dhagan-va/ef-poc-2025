@@ -23,4 +23,11 @@ public static class TransactionCodes
     /// element 9.
     /// </summary>
     public const string SubscriberIdMissing = "SubscriberIdMissing";
+
+    /// <summary>
+    /// A service line's diagnosis pointer (SV107-1 to SV107-4) points to a diagnosis its claim doesn't have: 0 or
+    /// less, above 12, or a position of the claim's HI with no code. Stored on that SV1, element 7; the component is
+    /// in the message (SV107-2).
+    /// </summary>
+    public const string InvalidDiagnosisPointer = "InvalidDiagnosisPointer";
 }

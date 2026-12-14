@@ -370,14 +370,16 @@ the same way: a missing segment is a segment row, a wrong value an element row.
 | `Message` | for an element, the location first, as in EdiFabric's rows: `NM102: …` |
 
 The codes are in [`TransactionCodes`](../src/EdiConsole/Validation/Transactions/TransactionCodes.cs). The examples come
-from an edited copy of `837p-sample.edi` (2026-12-11): subscriber 1 made an organization without a DMG, subscriber 2
-left without a member ID.
+from edited copies of `837p-sample.edi`. In the first (2026-12-11), subscriber 1 is made an organization without a DMG,
+and subscriber 2 is left without a member ID. In the second (2026-12-14), claim 1000A's line points to a second
+diagnosis it doesn't have (SV107 `1:2`), and claim 1001A, given a second diagnosis, points to a third (SV107 `3`).
 
 | Code | SNIP | `Segment`, element | When | Example: position, loop, message |
 |---|---|---|---|---|
 | `SubscriberPatientNotPerson` | 4 | `NM1`, 2 | the subscriber is the patient (SBR02 = 18) but isn't a person | 13, `2010BA`: "NM102: is 2, but the subscriber is the patient (SBR02 = 18), so the subscriber must be a person (1)." |
 | `SubscriberDemographicsMissing` | 4 | `DMG` | the subscriber is the patient and has no DMG | 16, `2010BA`: "DMG is missing in 2010BA: it's required when the subscriber is the patient (SBR02 = 18), for the patient's birth date and gender." |
 | `SubscriberIdMissing` | 4 | `NM1`, 9 | the subscriber is a person with neither NM108 nor NM109 | 27, `2010BA`: "NM109: the member ID is missing: NM108 and NM109 are required when the subscriber is a person (NM102 = 1)." |
+| `InvalidDiagnosisPointer` | 4 | `SV1`, 7 | a service line's pointer (SV107-1 to -4) names a diagnosis its claim's HI doesn't have: 0 or less, above 12, or a position with no code | 24, `2400`, claim 1000A: "SV107-2: points to diagnosis 2, which the claim doesn't have." |
 
 Worth knowing:
 
@@ -385,7 +387,9 @@ Worth knowing:
   (`ConditionalRequiredDataElementMissing`), so `SubscriberIdMissing` is only for neither. In the same way,
   `SubscriberPatientNotPerson` is only for NM102 = 2: an empty NM102, or one off the list, is `IsValid`'s. A subscriber
   with no name loop at all is `IsValid`'s too (`RequiredSegmentMissing` with `Segment` `2010BA`): no rule reports
-  inside it.
+  inside it. And `InvalidDiagnosisPointer` judges only a pointer `IsValid` accepts, 1 or 2 digits after an optional
+  minus sign: `A`, `+3` or `123` is `IsValid`'s (`InvalidCharacterInDataElement`, `DataElementTooLong`). A claim with
+  no HI gets `IsValid`'s one row (`RequiredSegmentMissing` with `Segment` `HI`), not one per pointer.
 - **A structural error stops the rules that compare values** for that transaction (the gate): its rows are then
-  EdiFabric's only. All three rules above are of that kind.
-- **Each rule runs from its SNIP level.** At the default level, 4, all three run; at 1–3, none does.
+  EdiFabric's only. All four rules above are of that kind.
+- **Each rule runs from its SNIP level.** At the default level, 4, all four run; at 1–3, none does.
