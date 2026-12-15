@@ -19,8 +19,8 @@ public static class IngestionServiceExtensions
         services.AddOptions<IngestionOptions>()
             .BindConfiguration(IngestionOptions.SectionName)
             .Validate(
-                options => options.SnipLevel is >= 1 and <= 4,
-                "Ingestion:SnipLevel must be 1–4 (EdiFabric's SNIP levels).");
+                options => options.SnipLevel is >= 1 and <= 7,
+                "Ingestion:SnipLevel must be 1–7 (the SNIP levels).");
 
         // Stateless: one instance for the whole run.
         services.AddSingleton(TimeProvider.System);

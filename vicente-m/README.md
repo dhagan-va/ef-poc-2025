@@ -98,9 +98,11 @@ If the folder doesn't exist, the app stops and prints the full path it tried.
 ### Other settings
 
 - `FileSource:SearchPattern` (default `*.edi`) selects which files are read. Subfolders are not searched.
-- `Ingestion:SnipLevel` (default `4`, in `appsettings.json`) is the SNIP level files are validated at, 1–4. EdiFabric
-  validates each transaction at it. The envelope is checked for X12 syntax at every level, and from level 2 it must
-  also hold HIPAA's values, for example ISA12 `00501` and GS08 `005010X222A1`.
+- `Ingestion:SnipLevel` (default `4`, in `appsettings.json`) is the SNIP level files are validated at, 1–7. EdiFabric
+  validates each transaction at it, or at 4 above it, the highest it offers. The envelope is checked for X12 syntax at
+  every level, and from level 2 it must also hold HIPAA's values, for example ISA12 `00501` and GS08 `005010X222A1`.
+  From level 5, places of service (CLM05-1, SV105) must be on the list in `src/EdiConsole/CodeSets`, which holds only
+  the codes the samples use.
   Example: `dotnet run --project src/EdiConsole -- --Ingestion:SnipLevel=1`.
 - `Ingestion:StopOnEnvelopeIssues` (default `true`, in `appsettings.json`) decides what happens when a file's envelope
   (ISA, GS, GE, IEA) has issues. With `true`, the file is rejected with those issues only, and its transactions

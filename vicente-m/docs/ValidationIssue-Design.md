@@ -372,7 +372,8 @@ the same way: a missing segment is a segment row, a wrong value an element row.
 The codes are in [`TransactionCodes`](../src/EdiConsole/Validation/Transactions/TransactionCodes.cs). The examples come
 from edited copies of `837p-sample.edi`. In the first (2026-12-11), subscriber 1 is made an organization without a DMG,
 and subscriber 2 is left without a member ID. In the second (2026-12-14), claim 1000A's line points to a second
-diagnosis it doesn't have (SV107 `1:2`), and claim 1001A, given a second diagnosis, points to a third (SV107 `3`).
+diagnosis it doesn't have (SV107 `1:2`), and claim 1001A, given a second diagnosis, points to a third (SV107 `3`). In
+the third (2026-12-14, at SNIP 5), claim 1000A's line gets SV105 `98`, and claim 1001A's CLM05-1 becomes `99`.
 
 | Code | SNIP | `Segment`, element | When | Example: position, loop, message |
 |---|---|---|---|---|
@@ -380,6 +381,7 @@ diagnosis it doesn't have (SV107 `1:2`), and claim 1001A, given a second diagnos
 | `SubscriberDemographicsMissing` | 4 | `DMG` | the subscriber is the patient and has no DMG | 16, `2010BA`: "DMG is missing in 2010BA: it's required when the subscriber is the patient (SBR02 = 18), for the patient's birth date and gender." |
 | `SubscriberIdMissing` | 4 | `NM1`, 9 | the subscriber is a person with neither NM108 nor NM109 | 27, `2010BA`: "NM109: the member ID is missing: NM108 and NM109 are required when the subscriber is a person (NM102 = 1)." |
 | `InvalidDiagnosisPointer` | 4 | `SV1`, 7 | a service line's pointer (SV107-1 to -4) names a diagnosis its claim's HI doesn't have: 0 or less, above 12, or a position with no code | 24, `2400`, claim 1000A: "SV107-2: points to diagnosis 2, which the claim doesn't have." |
+| `UnknownPlaceOfServiceCode` | 5 | `CLM`, 5, or `SV1`, 5 | a claim's place of service (CLM05-1, when CLM05-2 = B) or a line's (SV105) isn't on the [place-of-service list](../src/EdiConsole/CodeSets/place-of-service.txt) | 36, `2300`, claim 1001A: "CLM05-1: 99 isn't on the place-of-service code list."; 24, `2400`, claim 1000A: "SV105: 98 isn't on the place-of-service code list." |
 
 Worth knowing:
 
@@ -390,6 +392,9 @@ Worth knowing:
   inside it. And `InvalidDiagnosisPointer` judges only a pointer `IsValid` accepts, 1 or 2 digits after an optional
   minus sign: `A`, `+3` or `123` is `IsValid`'s (`InvalidCharacterInDataElement`, `DataElementTooLong`). A claim with
   no HI gets `IsValid`'s one row (`RequiredSegmentMissing` with `Segment` `HI`), not one per pointer.
-- **A structural error stops the rules that compare values** for that transaction (the gate): its rows are then
-  EdiFabric's only. All four rules above are of that kind.
-- **Each rule runs from its SNIP level.** At the default level, 4, all four run; at 1–3, none does.
+  `UnknownPlaceOfServiceCode` judges only a code of 1 or 2 characters, the length `IsValid` checks: `123` is
+  `IsValid`'s (`DataElementTooLong`), and so is a CLM05-2 other than B (`InvalidCodeValue`).
+- **A structural error stops the rules that compare values** for that transaction (the gate): the four SNIP 4 rules
+  above are of that kind. `UnknownPlaceOfServiceCode` isn't: it checks one value against a list, so it still runs.
+- **Each rule runs from its SNIP level.** At the default level, 4, the four SNIP 4 rules run; from 5, the
+  place-of-service rule too; at 1–3, none does.

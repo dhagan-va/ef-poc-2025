@@ -9,7 +9,9 @@ public sealed class IngestionOptions
     public const string SectionName = "Ingestion";
 
     /// <summary>
-    /// The SNIP level EdiFabric validates at: 1–4 (4 = the strictest EdiFabric offers). Our good samples pass level 4.
+    /// The SNIP level files are validated at: 1–7. EdiFabric validates each transaction at this level, or at 4 above it
+    /// (4 is the strictest it offers); our rules run from their own level, such as 5 for the code lists. Our good
+    /// samples pass level 4.
     /// </summary>
     public byte SnipLevel { get; set; } = 4;
 

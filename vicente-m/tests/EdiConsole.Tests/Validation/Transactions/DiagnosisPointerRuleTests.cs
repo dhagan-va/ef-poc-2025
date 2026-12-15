@@ -110,16 +110,9 @@ public sealed class DiagnosisPointerRuleTests
         Assert.Equal(expected is null ? [] : new[] { expected }, AboutThePointers(issues, position));
     }
 
-    // The rows about the SV1 at this position and its SV107, as "location code": "SV1 RequiredSegmentMissing" for the
-    // segment, or "SV107-2 InvalidDiagnosisPointer", whose location starts the message, ours and IsValid's alike.
+    // The rows about the SV1 at this position and its SV107, such as "SV107-2 InvalidDiagnosisPointer".
     private static string[] AboutThePointers(IEnumerable<ValidationIssue> issues, int position) =>
-    [
-        .. issues
-            .Where(issue => issue is { Segment: "SV1", ElementPosition: null or 7 } && issue.SegmentPosition == position)
-            .Select(issue => issue.ElementPosition is null
-                ? $"SV1 {issue.Code}"
-                : $"{issue.Message[..issue.Message.IndexOfAny([' ', ':'])]} {issue.Code}"),
-    ];
+        AppValidation.About(issues, "SV1", position, element: 7);
 
     // TwoSubscribers, whose claim A gets an HI with these diagnoses (comma-separated; an empty one leaves its position
     // out) unless hi is false, and whose first line gets an SV107 with these pointers unless sv107 is false.

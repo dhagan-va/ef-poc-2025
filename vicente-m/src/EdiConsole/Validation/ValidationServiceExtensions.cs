@@ -1,3 +1,4 @@
+using EdiConsole.Validation.CodeSets;
 using EdiConsole.Validation.Envelope;
 using EdiConsole.Validation.Transactions;
 using Microsoft.Extensions.DependencyInjection;
@@ -28,6 +29,14 @@ public static class ValidationServiceExtensions
         services.AddSingleton<IValidationRule<SubscriberScope>, SubscriberPatientDemographicsRule>();  // once per subscriber
         services.AddSingleton<IValidationRule<SubscriberScope>, SubscriberIdRequiredRule>();           // once per subscriber
         services.AddSingleton<IValidationRule<ServiceLineScope>, DiagnosisPointerRule>();             // once per service line
+
+        // SNIP 5: the code lists, read once, and a rule that checks a code at two levels: registered for each level,
+        // on one instance, so it runs once per claim and once per service line.
+        services.AddSingleton<ICodeSets>(_ =>
+            new FileCodeSets(Path.Combine(AppContext.BaseDirectory, FileCodeSets.FolderName)));
+        services.AddSingleton<PlaceOfServiceRule>();
+        services.AddSingleton<IValidationRule<ClaimScope>>(sp => sp.GetRequiredService<PlaceOfServiceRule>());
+        services.AddSingleton<IValidationRule<ServiceLineScope>>(sp => sp.GetRequiredService<PlaceOfServiceRule>());
 
         return services;
     }

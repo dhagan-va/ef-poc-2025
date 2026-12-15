@@ -230,7 +230,10 @@ in "Our rules".
 
    `BillingProvider.Npi` and `Subscriber.MemberId` become optional, and the mapper keeps SV101-1.
 4. **SNIP 5 rules**, after `IsValid`: place of service (CLM05-1, SV105), ICD-10-CM (HI) and HCPCS (SV101-2), checked
-   against CMS lists loaded at startup. Active from level 5.
+   against code lists read once per run. Active from level 5.
+   - The lists are text files in the repo, in [src/EdiConsole/CodeSets](../src/EdiConsole/CodeSets), one code per
+     line. Each holds only the codes the samples use, checked against its source, which the file names: for example,
+     place-of-service.txt holds 11 and 19, from CMS's Place of Service Code Set.
 5. **SNIP 7: a Meritain profile** in configuration.
    - Its envelope values, through `ISA/GS.Validate()` (step 1).
    - Any list it narrows inside the transaction, as our rules after `IsValid`.

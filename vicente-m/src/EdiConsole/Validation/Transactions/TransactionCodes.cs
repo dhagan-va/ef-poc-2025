@@ -30,4 +30,10 @@ public static class TransactionCodes
     /// in the message (SV107-2).
     /// </summary>
     public const string InvalidDiagnosisPointer = "InvalidDiagnosisPointer";
+
+    /// <summary>
+    /// A place of service isn't on the place-of-service code list: a claim's CLM05-1 (when CLM05-2 = B) or a line's
+    /// SV105. Stored on that CLM, element 5 (the message says CLM05-1), or on that SV1, element 5.
+    /// </summary>
+    public const string UnknownPlaceOfServiceCode = "UnknownPlaceOfServiceCode";
 }

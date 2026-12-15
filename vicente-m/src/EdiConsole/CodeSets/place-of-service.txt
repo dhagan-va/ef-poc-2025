@@ -1,0 +1,5 @@
+# Place of service: CLM05-1 (when CLM05-2 = B) and SV105.
+# Source: CMS's Place of Service Code Set, https://www.cms.gov/medicare/coding-billing/place-of-service-codes/code-sets
+# Only the codes the samples use. One code per line, then its name; a line starting with # is a comment.
+11  Office
+19  Off Campus-Outpatient Hospital

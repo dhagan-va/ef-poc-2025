@@ -15,7 +15,7 @@ public class IngestedFile
     public DateTimeOffset? CompletedAt { get; set; }
     public IngestionStatus Status { get; set; }
 
-    public byte SnipLevelApplied { get; set; }              // 1–4: the EdiFabric ValidationLevel used
+    public byte SnipLevelApplied { get; set; }              // 1–7: Ingestion:SnipLevel (EdiFabric runs at 4 at most)
     public required string EdiFabricVersion { get; set; }   // e.g. 11.1.0
 
     public string? InterchangeControlNumber { get; set; }   // ISA13 (null for an empty file)
