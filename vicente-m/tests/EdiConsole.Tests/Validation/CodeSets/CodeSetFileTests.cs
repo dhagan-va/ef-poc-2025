@@ -38,4 +38,15 @@ public sealed class CodeSetFileTests
 
         Assert.Equal(["11", "19"], codeSets.PlacesOfService.Order());
     }
+
+    // The samples' codes that each source has: the ICD-10-CM files have neither J0290 nor R0510, which one sample
+    // sends.
+    [Fact]
+    public void The_shipped_diagnosis_and_procedure_lists_hold_the_samples_codes_their_sources_have()
+    {
+        var codeSets = new FileCodeSets(Path.Combine(AppContext.BaseDirectory, FileCodeSets.FolderName));
+
+        Assert.Equal(["I10"], codeSets.Diagnoses.Order());
+        Assert.Equal(["86663", "87070", "99213", "99214"], codeSets.Procedures.Order());
+    }
 }

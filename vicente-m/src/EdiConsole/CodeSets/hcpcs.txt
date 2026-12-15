@@ -1,0 +1,11 @@
+# HCPCS procedure codes, CPT's included: SV101-2 (when SV101-1 = HC).
+# Source: CMS's 2026 Physician Fee Schedule relative value file, October release (RVU26D), file
+# PPRRVU2026_Oct_nonQPP.csv in https://www.cms.gov/files/zip/rvu26d-updated-08-26-2026.zip (listed on
+# https://www.cms.gov/medicare/payment/fee-schedules/physician/pfs-relative-value-files/rvu26d), which lists each code
+# in its HCPCS column. CPT descriptions are the American Medical Association's copyright, so this file holds the codes
+# only.
+# Only the codes the samples use. One code per line; a line starting with # is a comment.
+86663
+87070
+99213
+99214

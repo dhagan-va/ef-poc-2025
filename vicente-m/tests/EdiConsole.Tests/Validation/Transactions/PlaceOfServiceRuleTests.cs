@@ -1,6 +1,5 @@
 using EdiConsole.Domain.Tracking;
 using EdiConsole.Tests.Support;
-using EdiConsole.Validation.CodeSets;
 using EdiConsole.Validation.Transactions;
 using EdiFabric.Core.ErrorCodes;
 using EdiFabric.Core.Model.Edi.X12;
@@ -23,7 +22,7 @@ public sealed class PlaceOfServiceRuleTests
 {
     private const string Ours = TransactionCodes.UnknownPlaceOfServiceCode;
 
-    private readonly PlaceOfServiceRule _rule = new(new ListedCodes("11", "19"));
+    private readonly PlaceOfServiceRule _rule = new(ListedCodes.WithPlacesOfService("11", "19"));
 
     [Fact]
     public void A_place_of_service_off_the_list_is_reported_on_CLM05_1()
@@ -54,7 +53,7 @@ public sealed class PlaceOfServiceRuleTests
     [Fact]
     public void The_rule_judges_against_the_list_it_is_given()
     {
-        var rule = new PlaceOfServiceRule(new ListedCodes("99"));
+        var rule = new PlaceOfServiceRule(ListedCodes.WithPlacesOfService("99"));
 
         Assert.Empty(rule.Check(ClaimScopeOf(Tree(clm05: "99"))));
         Assert.Empty(rule.Check(LineScopeOf(Tree(sv105: "99"))));
@@ -168,9 +167,4 @@ public sealed class PlaceOfServiceRuleTests
     private static Loop_2300_837P ClaimOf(TS837P tree) => tree.Loop2000A[0].Loop2000B[0].Loop2300[0];
 
     private static Loop_2400_837P LineOf(TS837P tree) => ClaimOf(tree).Loop2400[0];
-
-    private sealed class ListedCodes(params string[] placesOfService) : ICodeSets
-    {
-        public IReadOnlySet<string> PlacesOfService { get; } = placesOfService.ToHashSet();
-    }
 }

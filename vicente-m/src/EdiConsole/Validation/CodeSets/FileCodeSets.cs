@@ -13,4 +13,10 @@ public sealed class FileCodeSets(string folder) : ICodeSets
     /// <inheritdoc/>
     public IReadOnlySet<string> PlacesOfService { get; } =
         CodeSetFile.Read(Path.Combine(folder, "place-of-service.txt"));
+
+    /// <inheritdoc/>
+    public IReadOnlySet<string> Diagnoses { get; } = CodeSetFile.Read(Path.Combine(folder, "icd-10-cm.txt"));
+
+    /// <inheritdoc/>
+    public IReadOnlySet<string> Procedures { get; } = CodeSetFile.Read(Path.Combine(folder, "hcpcs.txt"));
 }

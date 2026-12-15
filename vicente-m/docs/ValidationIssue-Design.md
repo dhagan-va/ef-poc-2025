@@ -373,7 +373,8 @@ The codes are in [`TransactionCodes`](../src/EdiConsole/Validation/Transactions/
 from edited copies of `837p-sample.edi`. In the first (2026-12-11), subscriber 1 is made an organization without a DMG,
 and subscriber 2 is left without a member ID. In the second (2026-12-14), claim 1000A's line points to a second
 diagnosis it doesn't have (SV107 `1:2`), and claim 1001A, given a second diagnosis, points to a third (SV107 `3`). In
-the third (2026-12-14, at SNIP 5), claim 1000A's line gets SV105 `98`, and claim 1001A's CLM05-1 becomes `99`.
+the third (2026-12-14, at SNIP 5), claim 1000A's line gets SV105 `98`, and claim 1001A's CLM05-1 becomes `99`. In the
+fourth (2026-12-15, at SNIP 5), claim 1000A's diagnosis becomes `J0290`, and claim 1001A's line's procedure `99999`.
 
 | Code | SNIP | `Segment`, element | When | Example: position, loop, message |
 |---|---|---|---|---|
@@ -382,6 +383,8 @@ the third (2026-12-14, at SNIP 5), claim 1000A's line gets SV105 `98`, and claim
 | `SubscriberIdMissing` | 4 | `NM1`, 9 | the subscriber is a person with neither NM108 nor NM109 | 27, `2010BA`: "NM109: the member ID is missing: NM108 and NM109 are required when the subscriber is a person (NM102 = 1)." |
 | `InvalidDiagnosisPointer` | 4 | `SV1`, 7 | a service line's pointer (SV107-1 to -4) names a diagnosis its claim's HI doesn't have: 0 or less, above 12, or a position with no code | 24, `2400`, claim 1000A: "SV107-2: points to diagnosis 2, which the claim doesn't have." |
 | `UnknownPlaceOfServiceCode` | 5 | `CLM`, 5, or `SV1`, 5 | a claim's place of service (CLM05-1, when CLM05-2 = B) or a line's (SV105) isn't on the [place-of-service list](../src/EdiConsole/CodeSets/place-of-service.txt) | 36, `2300`, claim 1001A: "CLM05-1: 99 isn't on the place-of-service code list."; 24, `2400`, claim 1000A: "SV105: 98 isn't on the place-of-service code list." |
+| `UnknownDiagnosisCode` | 5 | `HI`, 1 to 12 | a claim's ICD-10-CM diagnosis (HI01-2 when HI01-1 = ABK, or HI02-2 to HI12-2 when their qualifier is ABF) isn't on the [ICD-10-CM list](../src/EdiConsole/CodeSets/icd-10-cm.txt) | 22, `2300`, claim 1000A: "HI01-2: J0290 isn't on the ICD-10-CM code list." |
+| `UnknownProcedureCode` | 5 | `SV1`, 1 | a service line's procedure code (SV101-2, when SV101-1 = HC) isn't on the [HCPCS list](../src/EdiConsole/CodeSets/hcpcs.txt) | 39, `2400`, claim 1001A: "SV101-2: 99999 isn't on the HCPCS code list." |
 
 Worth knowing:
 
@@ -392,9 +395,12 @@ Worth knowing:
   inside it. And `InvalidDiagnosisPointer` judges only a pointer `IsValid` accepts, 1 or 2 digits after an optional
   minus sign: `A`, `+3` or `123` is `IsValid`'s (`InvalidCharacterInDataElement`, `DataElementTooLong`). A claim with
   no HI gets `IsValid`'s one row (`RequiredSegmentMissing` with `Segment` `HI`), not one per pointer.
-  `UnknownPlaceOfServiceCode` judges only a code of 1 or 2 characters, the length `IsValid` checks: `123` is
-  `IsValid`'s (`DataElementTooLong`), and so is a CLM05-2 other than B (`InvalidCodeValue`).
+  The SNIP 5 rules judge only a code of the length `IsValid` checks, and only under the qualifier `IsValid` accepts:
+  a place of service longer than 2, a diagnosis longer than 30 or a procedure longer than 48 is `IsValid`'s
+  (`DataElementTooLong`), and so is a qualifier off its list (`InvalidCodeValue`), such as CLM05-2 other than B.
+- **Some codes aren't judged at all.** An ICD-9-CM diagnosis (BK, BF) and a procedure under SV101-1 ER, IV or WK are
+  from lists we don't hold, so they pass SNIP 5 unchecked.
 - **A structural error stops the rules that compare values** for that transaction (the gate): the four SNIP 4 rules
-  above are of that kind. `UnknownPlaceOfServiceCode` isn't: it checks one value against a list, so it still runs.
-- **Each rule runs from its SNIP level.** At the default level, 4, the four SNIP 4 rules run; from 5, the
-  place-of-service rule too; at 1–3, none does.
+  above are of that kind. The SNIP 5 rules aren't: each checks one value against a list, so they still run.
+- **Each rule runs from its SNIP level.** At the default level, 4, the four SNIP 4 rules run; from 5, the three SNIP 5
+  rules too; at 1–3, none does.

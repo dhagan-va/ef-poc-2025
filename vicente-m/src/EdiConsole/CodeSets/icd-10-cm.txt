@@ -1,0 +1,8 @@
+# ICD-10-CM diagnosis codes: HI01-2 (when HI01-1 = ABK) to HI12-2 (when HI12-1 = ABF).
+# Source: CMS's FY2027 ICD-10-CM code descriptions in tabular order, file icd10cm_codes_2027.txt in
+# https://www.cms.gov/files/zip/2027-code-descriptions-tabular-order.zip (listed on
+# https://www.cms.gov/medicare/coding-billing/icd-10-codes). Codes are written as there and as X12 sends them: without
+# the decimal point.
+# Only the codes the samples use that the source has: J0290 and R0510, in 837-sample-file-unexpected-segment.edi,
+# aren't in it. One code per line, then its name; a line starting with # is a comment.
+I10  Essential (primary) hypertension

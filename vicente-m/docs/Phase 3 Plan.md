@@ -234,6 +234,12 @@ in "Our rules".
    - The lists are text files in the repo, in [src/EdiConsole/CodeSets](../src/EdiConsole/CodeSets), one code per
      line. Each holds only the codes the samples use, checked against its source, which the file names: for example,
      place-of-service.txt holds 11 and 19, from CMS's Place of Service Code Set.
+   - A sample code that its source doesn't have stays off the list, so the rule reports it: J0290 and R0510, in
+     `837-sample-file-unexpected-segment.edi`, aren't ICD-10-CM codes.
+   - Diagnoses are judged only when they're ICD-10-CM (ABK in HI01, ABF in HI02 to HI12): ICD-9-CM codes (BK, BF) pass
+     unchecked. Procedures are judged only when SV101-1 = HC.
+   - The HCPCS list is taken from CMS's Physician Fee Schedule file, which lists CPT codes. It holds the codes only:
+     CPT's descriptions are the AMA's copyright.
 5. **SNIP 7: a Meritain profile** in configuration.
    - Its envelope values, through `ISA/GS.Validate()` (step 1).
    - Any list it narrows inside the transaction, as our rules after `IsValid`.

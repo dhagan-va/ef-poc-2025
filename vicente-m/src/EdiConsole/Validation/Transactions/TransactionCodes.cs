@@ -36,4 +36,16 @@ public static class TransactionCodes
     /// SV105. Stored on that CLM, element 5 (the message says CLM05-1), or on that SV1, element 5.
     /// </summary>
     public const string UnknownPlaceOfServiceCode = "UnknownPlaceOfServiceCode";
+
+    /// <summary>
+    /// A claim's ICD-10-CM diagnosis (HI01-2 when HI01-1 = ABK, or HI02-2 to HI12-2 when their qualifier is ABF) isn't
+    /// on the ICD-10-CM code list. Stored on that HI, element 1 to 12; the component is in the message (HI02-2).
+    /// </summary>
+    public const string UnknownDiagnosisCode = "UnknownDiagnosisCode";
+
+    /// <summary>
+    /// A service line's HCPCS procedure code (SV101-2, when SV101-1 = HC) isn't on the HCPCS code list. Stored on that
+    /// SV1, element 1; the component is in the message (SV101-2).
+    /// </summary>
+    public const string UnknownProcedureCode = "UnknownProcedureCode";
 }
