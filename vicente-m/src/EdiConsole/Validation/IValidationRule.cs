@@ -10,7 +10,11 @@ namespace EdiConsole.Validation;
 /// <typeparam name="TScope">The level it checks, e.g. <see cref="Transactions.SubscriberScope"/>.</typeparam>
 public interface IValidationRule<in TScope>
 {
-    /// <summary>The SNIP level, 1–7, from which the rule runs. Null for a policy rule, which runs at every level.</summary>
+    /// <summary>
+    /// The SNIP level, 1–7, from which the rule runs: a SNIP check's own level. A policy rule, which is no SNIP check,
+    /// gives the level from which <c>IsValid</c> checks what the rule leaves to it, or null if it leaves nothing: then
+    /// it runs at every level.
+    /// </summary>
     byte? SnipLevel { get; }
 
     /// <summary>

@@ -1,8 +1,8 @@
 # Phase 3: SNIP validation plan
 
 **Reference guide:** [Meritain Health, 837 Professional Companion Guide, v2.0](https://meritain.com/wp-content/uploads/2024/09/837-5010-IB-Professional-Health-Care-Claim-Companion-Guide.pdf).
-It lists the 837P's fields with their usage (required, situational, not used) and the values Meritain accepts. We use
-it in two ways:
+It lists the 837P's fields with their usage (required, situational, not used) and the values the partner accepts. We
+use it in two ways:
 
 - as a free stand-in for HIPAA's own guide (X12's TR3 005010X222A1, which X12 sells);
 - as a real partner's rules (SNIP 7).
@@ -17,7 +17,7 @@ it in two ways:
 | 4 | Rules between segments | our rules, after `IsValid` | SBR02 `18` → subscriber NM102 `1` |
 | 5 | External code sets | our rules, after `IsValid`, with CMS lists | place of service (CLM05-1, SV105), ICD-10-CM (HI), HCPCS (SV101-2): the guide gives no list for them |
 | 6 | Service-type rules | not planned yet | — |
-| 7 | Partner rules | the envelope: `ISA/GS.Validate()` with the partner's lists; the transaction: our rules, after `IsValid` | ISA01 `00`, ISA07 `30`, ISA11 `^`, ISA16 `:`, Meritain's receiver ID in ISA08 and GS03 |
+| 7 | Partner rules | the envelope: `ISA/GS.Validate()` with the partner's lists, and our rule for ISA07; the transaction: our rules, after `IsValid` | ISA01 and ISA03 `00`, ISA07 `30`, ISA11 `^`, ISA16 `:`, the partner's receiver ID in ISA08 and GS03 |
 
 `Ingestion:SnipLevel` goes from 1–4 to 1–7. EdiFabric runs at `min(level, 4)` with no code lists of ours, and each of
 our checks runs once the level reaches its own. Keeping SNIP 5–7 out of `IsValid` means that a 999 built from it, if
@@ -49,7 +49,7 @@ scope:
 
 ```
 the transaction                      → TransactionScope: no rule planned yet
- └─ each billing provider (2000A)    → BillingProviderScope: billing NPI required (policy)
+ └─ each billing provider (2000A)    → BillingProviderScope: billing NPI required (policy, from SNIP 3)
      └─ each subscriber (2000B)      → SubscriberScope: SBR02 18 → NM102 1 and DMG · NM102 1 → NM109
          └─ each claim (2300)        → ClaimScope: place of service (CLM05-1) · ICD-10-CM (HI)
              └─ each line (2400)     → ServiceLineScope: SV107 → HI · place of service (SV105) · HCPCS (SV101-2)
@@ -72,9 +72,10 @@ The envelope works the same way, with two scopes: the interchange (ISA…IEA) an
 
 ### A rule
 
-A rule implements [`IValidationRule<TScope>`](../src/EdiConsole/Validation/IValidationRule.cs): its SNIP level (1–7,
-or null for a policy rule, which runs at every level), whether the gate skips it (`SkipOnStructuralError`: true unless
-it checks one value against a list), and `Check(scope)`.
+A rule implements [`IValidationRule<TScope>`](../src/EdiConsole/Validation/IValidationRule.cs): the SNIP level from
+which it runs (1–7; for a policy rule, the level from which `IsValid` checks what the rule leaves to it, or null to run
+at every level), whether the gate skips it (`SkipOnStructuralError`: true unless it checks one value against a list),
+and `Check(scope)`.
 
 The scopes are records, one per level, in [Validation/Transactions](../src/EdiConsole/Validation/Transactions/). Each
 holds the loop at its level (`Loop`), its parent, and shortcuts to the levels above (`scope.Claim`,
@@ -98,7 +99,7 @@ constructor:
 | Whether `IsValid` reported a segment missing | `scope.Transaction.ReportedMissing` | the SV107 rule below, on a claim with no HI |
 | The envelope (sender, version) | `scope.Transaction.Isa` and `.Gs` | a partner rule checks who sent the file |
 | A sibling, such as another claim | nothing: the rule belongs one level up, where it can loop | "CLM01 unique in a transaction" would be a transaction rule |
-| Code lists, partner settings, history | its constructor (DI) | `PlaceOfServiceRule(ICodeSets codeSets)` |
+| Code lists, partner settings, history | its constructor (DI) | `PlaceOfServiceRule(ICodeSets codeSets)`; the partner's ISA07 list, through `IOptions<PartnerOptions>` |
 
 **Rule of thumb:** if a rule keeps reaching sideways, it sits at the wrong level; move it up one scope.
 
@@ -201,8 +202,9 @@ list still run. Envelope rules (—) run before `IsValid`, so the gate doesn't a
 | Place of service on CMS's list (CLM05-1, SV105) | 5 | claim and service line | runs | 4 |
 | Diagnosis on the ICD-10-CM list (HI) | 5 | claim | runs | 4 |
 | Procedure on the HCPCS list (SV101-2) | 5 | service line | runs | 4 |
-| A value on a list Meritain narrows | 7 | the level of its element | runs | 5 |
-| Billing NPI present | policy | billing provider | skipped | 5 |
+| ISA07 on the partner's list | 7 | interchange | — | 5 |
+| A value on a list the partner narrows | 7 | the level of its element | runs | 5 |
+| Billing NPI present | policy, from 3 | billing provider | skipped | 5 |
 
 ## Steps
 
@@ -240,10 +242,15 @@ in "Our rules".
      unchecked. Procedures are judged only when SV101-1 = HC.
    - The HCPCS list is taken from CMS's Physician Fee Schedule file, which lists CPT codes. It holds the codes only:
      CPT's descriptions are the AMA's copyright.
-5. **SNIP 7: a Meritain profile** in configuration.
-   - Its envelope values, through `ISA/GS.Validate()` (step 1).
+5. **SNIP 7: a partner profile** in configuration, one for the app (see "Decided").
+   - Its envelope values, in `Partner:Envelope` by element, through `ISA/GS.Validate()` (step 1), from SNIP 7. ISA07 is
+     the exception: EdiFabric gives it the same list as ISA05, so a rule of ours checks it, with the same code and
+     message. The profile can list only the elements it can narrow; any other stops the run at startup.
    - Any list it narrows inside the transaction, as our rules after `IsValid`.
-   - "Billing NPI required", as a policy rule.
+   - "Billing NPI required", as a policy rule: a billing provider must send its NPI (2010AA NM108 `XX` and NM109),
+     unless `Ingestion:RequireBillingNpi` is false; it's true by default. The rule reports only a billing provider
+     with neither: one without the other is a broken pair, which `IsValid` reports from SNIP 3. So the rule runs from
+     SNIP 3 too; below it, nothing checks the NPI.
 6. **README:** the new settings. New log events also go in [log-events.md](log-events.md).
 
 ## Decided
@@ -253,6 +260,9 @@ in "Our rules".
 - Envelope issues use the existing issue columns.
 - SNIP 5 and 7 run as our rules after `IsValid`, not inside it through EdiFabric's code-list maps: a 999 should carry
   SNIP 1–4 only, and whatever runs inside `IsValid` would end up in one.
+- One partner profile: the app ingests for one receiver, the reference guide's, from any number of submitters. The
+  profile holds the receiver's values and none of the sender's (ISA05, ISA06, GS02), so at SNIP 7 a file addressed to
+  another receiver is rejected: `837p-sample.edi`, sent to ISA08 `11111`, gets rows for ISA07, ISA08 and GS03.
 - The envelope is read with EdiFabric's reader. It returns every envelope segment, broken or not, so all our envelope
   checks work on its output.
 - The gate: when `IsValid` finds a structural error other than a missing segment, our rules that compare values
@@ -303,5 +313,5 @@ in "Our rules".
 ## Notes on the guide
 
 - ISA08 says `161264154` and GS03 says `161216454`. They may differ on purpose, or one may be a typo: confirm both
-  with Meritain before configuring.
+  with Meritain. `appsettings.json` has both as printed.
 - Meritain sends 999 acknowledgments, and 277CA ones on request. We don't produce acknowledgments in this phase.

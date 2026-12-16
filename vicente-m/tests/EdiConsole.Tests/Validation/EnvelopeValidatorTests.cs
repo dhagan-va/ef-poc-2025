@@ -1,11 +1,14 @@
 using EdiConsole.Domain.Tracking;
 using EdiConsole.Parsing;
+using EdiConsole.Tests.Support;
 using EdiConsole.Validation;
 using EdiConsole.Validation.Envelope;
 using EdiFabric.Core.ErrorCodes;
 using EdiFabric.Core.Model.Edi.ErrorContexts;
 using EdiFabric.Core.Model.Edi.X12;
 using EdiFabric.Templates.Hipaa5010;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Options;
 
 namespace EdiConsole.Tests.Validation;
 
@@ -154,6 +157,78 @@ public sealed class EnvelopeValidatorTests
         Assert.Equal((segment, position, "InvalidCodeValue", message), (issue.Segment, issue.ElementPosition, issue.Code, issue.Message));
     }
 
+    // The partner profile (SNIP 7), as appsettings.json ships it: the reference guide's values.
+
+    [Fact]
+    public void An_envelope_with_the_partners_values_passes_at_SNIP_7()
+    {
+        // Its ISA05 is ZZ: the partner's ISA07 list (30) doesn't narrow ISA05, whose EdiFabric list is ISA07's too.
+        Assert.Empty(Validate(PartnerFile(), snipLevel: 7, ShippedProfile));
+    }
+
+    [Theory]
+    [InlineData("ISA", 1, "03", "ISA01 (data element I01): 03 isn't allowed: the partner's guide allows 00. Interchange 000000101.")]
+    [InlineData("ISA", 3, "01", "ISA03 (data element I03): 01 isn't allowed: the partner's guide allows 00. Interchange 000000101.")]
+    [InlineData("ISA", 7, "ZZ", "ISA07 (data element I05): ZZ isn't allowed: the partner's guide allows 30. Interchange 000000101.")]
+    [InlineData("ISA", 8, "RECEIVER       ", "ISA08 (data element I07): RECEIVER isn't allowed: the partner's guide allows 161264154. Interchange 000000101.")]
+    [InlineData("ISA", 11, "|", "ISA11 (data element I65): | isn't allowed: the partner's guide allows ^. Interchange 000000101.")]
+    [InlineData("ISA", 16, ">", "ISA16 (data element I15): > isn't allowed: the partner's guide allows :. Interchange 000000101.")]
+    [InlineData("GS", 3, "RECEIVER", "GS03 (data element 124): RECEIVER isn't allowed: the partner's guide allows 161216454. Group 101, interchange 000000101.")]
+    public void Each_partner_value_applies_from_SNIP_7(string segment, int position, string value, string message)
+    {
+        // Each value is one HIPAA allows, so only the partner's list catches it: Validate()'s, or for ISA07 our rule's.
+        var isa = PartnerIsa("000000101");
+        var gs = PartnerGs("101");
+        if (segment == "ISA") Change(isa, position, value); else Change(gs, position, value);
+        var file = Build(isa, gs, Ts837P("0001"), Ge("1", "101"), Iea("1", "000000101"));
+
+        Assert.Empty(Validate(file, snipLevel: 6, ShippedProfile));
+        var issue = Assert.Single(Validate(file, snipLevel: 7, ShippedProfile));
+        Assert.Equal((segment, position, "InvalidCodeValue", message), (issue.Segment, issue.ElementPosition, issue.Code, issue.Message));
+    }
+
+    // Backs ReceiverQualifierRule's first condition: the partner lists ISA07.
+    [Theory]
+    [InlineData(true, "ISA07 (data element I05): ZZ isn't allowed: the partner's guide allows 30. Interchange 000000101.")]
+    [InlineData(false, null)]                                       // not listed: the partner doesn't narrow it
+    public void Only_a_partner_that_lists_ISA07_narrows_it(bool listed, string? expected)
+    {
+        var issues = Validate(PartnerFile(isa07: "ZZ"), snipLevel: 7, partner =>
+        {
+            ShippedProfile(partner);
+            if (!listed)
+                partner.Envelope.Remove(PartnerEnvelopeCodes.Isa07);
+        });
+
+        Assert.Equal(expected is null ? [] : new[] { expected }, AboutIsa07(issues));
+    }
+
+    // Backs ReceiverQualifierRule's finding. Each row expects the message of the one ISA07 row, or none (null). The
+    // message tells who reported it: "the partner's guide" is the rule's; HIPAA's list and a missing value, Validate()'s.
+    [Theory]
+    [InlineData(7, "30", null)]                                     // the partner's value
+    [InlineData(7, "ZZ", "ISA07 (data element I05): ZZ isn't allowed: the partner's guide allows 30. Interchange 000000101.")]
+    [InlineData(6, "ZZ", null)]                                     // below SNIP 7: HIPAA's list only
+    [InlineData(7, "16", "ISA07 (data element I05): 16 isn't allowed: HIPAA's 837P guide allows 01, 14, 20, 27, 28, 29, 30, 33 or ZZ. Interchange 000000101.")]
+    [InlineData(7, "", "ISA07 (data element I05): Mandatory data element I05 in position 7 is missing. Interchange 000000101.")]
+    public void ISA07_off_the_partners_list_is_reported_once(byte snipLevel, string isa07, string? expected)
+    {
+        var issues = Validate(PartnerFile(isa07), snipLevel, ShippedProfile);
+
+        Assert.Equal(expected is null ? [] : new[] { expected }, AboutIsa07(issues));
+    }
+
+    [Fact]
+    public void A_profile_can_list_only_the_elements_it_can_narrow()
+    {
+        var validator = AppValidation.EnvelopeValidator(partner => partner.Envelope["ISA09"] = ["241201"]);
+
+        var error = Assert.Throws<OptionsValidationException>(() => validator.Validate(PartnerFile(), snipLevel: 7));
+        Assert.Equal(
+            "Partner:Envelope can list only these elements, in capitals: ISA01, ISA03, ISA07, ISA08, ISA11, ISA16, GS03.",
+            error.Message);
+    }
+
     [Fact]
     public void Each_segment_is_checked_with_its_own_settings()
     {
@@ -250,7 +325,7 @@ public sealed class EnvelopeValidatorTests
     public void Each_rule_runs_only_from_its_SNIP_level()
     {
         var rule = new CountingRule(snipLevel: 2);
-        var validator = new EnvelopeValidator([], [rule]);
+        var validator = new EnvelopeValidator([], [rule], Options.Create(new PartnerOptions()));
         var file = Build(Isa("000000101"), Gs("101"), Ge("0", "101"), Iea("1", "000000101"));
 
         validator.Validate(file, snipLevel: 1);
@@ -260,12 +335,10 @@ public sealed class EnvelopeValidatorTests
         Assert.Equal(1, rule.Calls);                           // once per group
     }
 
-    // The validator with the rules the app registers (see ValidationServiceExtensions).
-    private static IReadOnlyList<ValidationIssue> Validate(ParsedFile file, byte snipLevel = Snip1) =>
-        new EnvelopeValidator(
-                [new InterchangeTrailerRule()],
-                [new GroupTrailerRule(), new UniqueTransactionControlNumberRule(), new ImplementationReferenceRule()])
-            .Validate(file, snipLevel);
+    // The validator as the app registers it (see ValidationServiceExtensions), with this partner profile (none: empty).
+    private static IReadOnlyList<ValidationIssue> Validate(
+        ParsedFile file, byte snipLevel = Snip1, Action<PartnerOptions>? partner = null) =>
+        AppValidation.EnvelopeValidator(partner).Validate(file, snipLevel);
 
     private static IEnumerable<(string?, int?, string, string)> Rows(IEnumerable<ValidationIssue> issues) =>
         issues.Select(issue => (issue.Segment, issue.ElementPosition, issue.Code, issue.Message));
@@ -283,6 +356,27 @@ public sealed class EnvelopeValidatorTests
         Segment<ISA>($"ISA*00*          *00*          *ZZ*SUBMITTER      *ZZ*RECEIVER       *241201*1200*^*00501*{isa13}*0*T*:");
 
     private static GS Gs(string gs06) => Segment<GS>($"GS*HC*SUBMITTER*RECEIVER*20241201*1200*{gs06}*X*005010X222A1");
+
+    // The same, with the partner's values (ShippedProfile): ISA07 30, the receiver's IDs in ISA08 and GS03.
+    private static ISA PartnerIsa(string isa13) =>
+        Segment<ISA>($"ISA*00*          *00*          *ZZ*SUBMITTER      *30*161264154      *241201*1200*^*00501*{isa13}*0*T*:");
+
+    private static GS PartnerGs(string gs06) => Segment<GS>($"GS*HC*SUBMITTER*161216454*20241201*1200*{gs06}*X*005010X222A1");
+
+    private static ParsedFile PartnerFile(string isa07 = "30") =>
+        Build(Change(PartnerIsa("000000101"), 7, isa07), PartnerGs("101"), Ts837P("0001"), Ge("1", "101"), Iea("1", "000000101"));
+
+    // The partner profile as appsettings.json ships it, bound as the app binds it.
+    private static void ShippedProfile(PartnerOptions partner) =>
+        new ConfigurationBuilder()
+            .AddJsonFile(Path.Combine(AppContext.BaseDirectory, "appsettings.json"))
+            .Build()
+            .GetSection(PartnerOptions.SectionName)
+            .Bind(partner);
+
+    // The messages of the rows about ISA07.
+    private static IEnumerable<string> AboutIsa07(IEnumerable<ValidationIssue> issues) =>
+        issues.Where(issue => issue is { Segment: "ISA", ElementPosition: 7 }).Select(issue => issue.Message);
 
     private static TS837P Ts837P(string st02, string? st03 = null) =>
         new() { ST = new ST { TransactionSetControlNumber_02 = st02, ImplementationConventionPreference_03 = st03 } };

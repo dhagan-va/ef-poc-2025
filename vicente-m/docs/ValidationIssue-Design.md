@@ -319,6 +319,7 @@ columns, in a way that keeps them recognisable:
 |---|---|---|
 | SNIP 1 | every element is present, has the right length and type (number, date, time), and holds a code from X12's list | `837-sample-file-2.edi`, `GS`, 4, `InvalidDate`: "GS04 (data element 373): Invalid date 210929 - date format must be yyyyMMdd. Group 000000001, interchange 000000001." |
 | SNIP 2 | also HIPAA's values, where HIPAA narrows X12's list: ISA05, ISA07, ISA12, ISA15, GS01, GS07, GS08 ([`HipaaEnvelopeCodes`](../src/EdiConsole/Validation/Envelope/HipaaEnvelopeCodes.cs), with its sources). The message names what HIPAA allows | `837-sample-file-2.edi`, `ISA`, 12, `InvalidCodeValue`: "ISA12 (data element I11): 00204 isn't allowed: HIPAA's 837P guide allows 00501. Interchange 000000001." |
+| SNIP 7 | also the partner's values (`Partner:Envelope`): ISA01, ISA03, ISA08, ISA11, ISA16, GS03 ([`PartnerEnvelopeCodes`](../src/EdiConsole/Validation/Envelope/PartnerEnvelopeCodes.cs)). ISA07 shares its EdiFabric list with ISA05, so a rule of ours checks it ([`ReceiverQualifierRule`](../src/EdiConsole/Validation/Envelope/ReceiverQualifierRule.cs)), with the same code and the same kind of message, and only for a value HIPAA allows. The message names what the partner's guide allows | `837p-sample.edi` (2026-12-16), 3 rows: `ISA`, 8, `InvalidCodeValue`: "ISA08 (data element I07): 11111 isn't allowed: the partner's guide allows 161264154. Interchange 000000101."; `ISA`, 7, the rule's: "ISA07 (data element I05): ZZ isn't allowed: the partner's guide allows 30. Interchange 000000101."; `GS`, 3: "GS03 (data element 124): XXXXX isn't allowed: the partner's guide allows 161216454. Group 101, interchange 000000101." |
 
 **A problem between segments** gets a code of ours
 ([`EnvelopeCodes`](../src/EdiConsole/Validation/Envelope/EnvelopeCodes.cs)). The examples come from edited copies of
@@ -375,6 +376,7 @@ and subscriber 2 is left without a member ID. In the second (2026-12-14), claim 
 diagnosis it doesn't have (SV107 `1:2`), and claim 1001A, given a second diagnosis, points to a third (SV107 `3`). In
 the third (2026-12-14, at SNIP 5), claim 1000A's line gets SV105 `98`, and claim 1001A's CLM05-1 becomes `99`. In the
 fourth (2026-12-15, at SNIP 5), claim 1000A's diagnosis becomes `J0290`, and claim 1001A's line's procedure `99999`.
+In the fifth (2026-12-15), the billing provider's NM108 and NM109 are removed.
 
 | Code | SNIP | `Segment`, element | When | Example: position, loop, message |
 |---|---|---|---|---|
@@ -385,11 +387,13 @@ fourth (2026-12-15, at SNIP 5), claim 1000A's diagnosis becomes `J0290`, and cla
 | `UnknownPlaceOfServiceCode` | 5 | `CLM`, 5, or `SV1`, 5 | a claim's place of service (CLM05-1, when CLM05-2 = B) or a line's (SV105) isn't on the [place-of-service list](../src/EdiConsole/CodeSets/place-of-service.txt) | 36, `2300`, claim 1001A: "CLM05-1: 99 isn't on the place-of-service code list."; 24, `2400`, claim 1000A: "SV105: 98 isn't on the place-of-service code list." |
 | `UnknownDiagnosisCode` | 5 | `HI`, 1 to 12 | a claim's ICD-10-CM diagnosis (HI01-2 when HI01-1 = ABK, or HI02-2 to HI12-2 when their qualifier is ABF) isn't on the [ICD-10-CM list](../src/EdiConsole/CodeSets/icd-10-cm.txt) | 22, `2300`, claim 1000A: "HI01-2: J0290 isn't on the ICD-10-CM code list." |
 | `UnknownProcedureCode` | 5 | `SV1`, 1 | a service line's procedure code (SV101-2, when SV101-1 = HC) isn't on the [HCPCS list](../src/EdiConsole/CodeSets/hcpcs.txt) | 39, `2400`, claim 1001A: "SV101-2: 99999 isn't on the HCPCS code list." |
+| `BillingProviderNpiMissing` | policy, from 3 | `NM1`, 9 | the billing provider sends neither NM108 nor NM109, while `Ingestion:RequireBillingNpi` is true (the default) | 7, `2010AA`: "NM109: the billing provider's NPI is missing: NM108 (XX) and NM109 are required." |
 
 Worth knowing:
 
 - **A rule doesn't repeat `IsValid`.** NM108 without NM109 is a broken pair, which `IsValid` reports on NM109
-  (`ConditionalRequiredDataElementMissing`), so `SubscriberIdMissing` is only for neither. In the same way,
+  (`ConditionalRequiredDataElementMissing`), so `SubscriberIdMissing` and `BillingProviderNpiMissing` are only for
+  neither. In the same way,
   `SubscriberPatientNotPerson` is only for NM102 = 2: an empty NM102, or one off the list, is `IsValid`'s. A subscriber
   with no name loop at all is `IsValid`'s too (`RequiredSegmentMissing` with `Segment` `2010BA`): no rule reports
   inside it. And `InvalidDiagnosisPointer` judges only a pointer `IsValid` accepts, 1 or 2 digits after an optional
@@ -401,6 +405,9 @@ Worth knowing:
 - **Some codes aren't judged at all.** An ICD-9-CM diagnosis (BK, BF) and a procedure under SV101-1 ER, IV or WK are
   from lists we don't hold, so they pass SNIP 5 unchecked.
 - **A structural error stops the rules that compare values** for that transaction (the gate): the four SNIP 4 rules
-  above are of that kind. The SNIP 5 rules aren't: each checks one value against a list, so they still run.
-- **Each rule runs from its SNIP level.** At the default level, 4, the four SNIP 4 rules run; from 5, the three SNIP 5
-  rules too; at 1–3, none does.
+  above are of that kind, and so is the NPI policy. The SNIP 5 rules aren't: each checks one value against a list, so
+  they still run.
+- **Each rule runs from its SNIP level.** At the default level, 4, the four SNIP 4 rules and the NPI policy run; from
+  5, the three SNIP 5 rules too; at 3, only the NPI policy; at 1–2, none. The NPI policy isn't a SNIP check, but it
+  runs from 3: it leaves a half NM108/NM109 pair to `IsValid`, which checks pairs from 3. Below 3, nothing checks the
+  NPI.

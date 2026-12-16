@@ -22,6 +22,9 @@ public static class IngestionServiceExtensions
                 options => options.SnipLevel is >= 1 and <= 7,
                 "Ingestion:SnipLevel must be 1–7 (the SNIP levels).");
 
+        // Its check is in AddValidation; it runs when the host starts, so a bad profile stops the run before any file.
+        services.AddOptions<PartnerOptions>().BindConfiguration(PartnerOptions.SectionName).ValidateOnStart();
+
         // Stateless: one instance for the whole run.
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<IEdiParser, EdiFabricParser>();

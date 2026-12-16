@@ -21,4 +21,11 @@ public sealed class IngestionOptions
     /// complete report. The file is rejected either way.
     /// </summary>
     public bool StopOnEnvelopeIssues { get; set; } = true;
+
+    /// <summary>
+    /// Whether a billing provider must send its NPI (2010AA NM108 = XX and NM109). True (the default): from SNIP level
+    /// 3, one that sends neither is reported. A policy of ours, not a SNIP check: <c>IsValid</c> accepts a billing
+    /// provider with neither. It starts at 3, where <c>IsValid</c> starts checking the pair (both or neither).
+    /// </summary>
+    public bool RequireBillingNpi { get; set; } = true;
 }

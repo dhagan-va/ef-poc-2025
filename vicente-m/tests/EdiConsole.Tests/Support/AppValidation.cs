@@ -1,5 +1,7 @@
 using EdiConsole.Domain.Tracking;
+using EdiConsole.Ingestion;
 using EdiConsole.Validation;
+using EdiConsole.Validation.Envelope;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace EdiConsole.Tests.Support;
@@ -10,12 +12,25 @@ namespace EdiConsole.Tests.Support;
 internal static class AppValidation
 {
     /// <summary>The transaction validator from the app's container: <c>IsValid</c>, then every rule.</summary>
-    public static ITransactionValidator TransactionValidator()
+    /// <param name="settings">Changes to the "Ingestion" settings, which start at their defaults.</param>
+    public static ITransactionValidator TransactionValidator(Action<IngestionOptions>? settings = null)
     {
         var services = new ServiceCollection();
         services.AddLogging();
+        services.Configure(settings ?? (_ => { }));
         services.AddValidation();
         return services.BuildServiceProvider().GetRequiredService<ITransactionValidator>();
+    }
+
+    /// <summary>The envelope validator from the app's container: <c>Validate()</c> on each segment, then every rule.</summary>
+    /// <param name="partner">The partner profile, which starts empty.</param>
+    public static IEnvelopeValidator EnvelopeValidator(Action<PartnerOptions>? partner = null)
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.Configure(partner ?? (_ => { }));
+        services.AddValidation();
+        return services.BuildServiceProvider().GetRequiredService<IEnvelopeValidator>();
     }
 
     /// <summary>

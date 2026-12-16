@@ -97,18 +97,87 @@ If the folder doesn't exist, the app stops and prints the full path it tried.
 
 ### Other settings
 
-- `FileSource:SearchPattern` (default `*.edi`) selects which files are read. Subfolders are not searched.
-- `Ingestion:SnipLevel` (default `4`, in `appsettings.json`) is the SNIP level files are validated at, 1–7. EdiFabric
-  validates each transaction at it, or at 4 above it, the highest it offers. The envelope is checked for X12 syntax at
-  every level, and from level 2 it must also hold HIPAA's values, for example ISA12 `00501` and GS08 `005010X222A1`.
-  From level 5, places of service (CLM05-1, SV105), ICD-10-CM diagnoses (HI) and HCPCS procedures (SV101-2) must be on
-  the lists in `src/EdiConsole/CodeSets`, which hold only the codes the samples use.
-  Example: `dotnet run --project src/EdiConsole -- --Ingestion:SnipLevel=1`.
-- `Ingestion:StopOnEnvelopeIssues` (default `true`, in `appsettings.json`) decides what happens when a file's envelope
-  (ISA, GS, GE, IEA) has issues. With `true`, the file is rejected with those issues only, and its transactions
-  aren't validated. With `false`, they're validated too, which gives a complete report for a sender who is fixing a
-  file. The file is rejected either way.
-  Example: `dotnet run --project src/EdiConsole -- --Ingestion:StopOnEnvelopeIssues=false`.
+| Setting | Default | What it decides |
+|---|---|---|
+| `FileSource:SearchPattern` | `*.edi` | which files in the folder are read; subfolders are not searched |
+| `Ingestion:SnipLevel` | `4` | how strictly files are validated, from SNIP level 1 to 7 |
+| `Ingestion:StopOnEnvelopeIssues` | `true` | whether a bad envelope stops a file before its transactions are validated |
+| `Ingestion:RequireBillingNpi` | `true` | whether a billing provider must send its NPI |
+| `Partner:Envelope` | the reference guide's values | the receiver's envelope values, checked at SNIP level 7 |
+
+The last four are in `appsettings.json`. Each can be changed the same ways as the folder (above); for one run, add it
+after `--`, as in the examples below.
+
+#### `Ingestion:SnipLevel`
+
+EdiFabric validates each transaction at this level, or at 4 above it, the highest it offers. On top of that, each
+level adds:
+
+| From level | Also checked |
+|---|---|
+| 1 | the envelope's X12 syntax |
+| 2 | HIPAA's envelope values, for example ISA12 `00501` and GS08 `005010X222A1` |
+| 3 | the billing provider's NPI (`Ingestion:RequireBillingNpi`, below) |
+| 5 | places of service (CLM05-1, SV105), ICD-10-CM diagnoses (HI) and HCPCS procedures (SV101-2), against the lists in `src/EdiConsole/CodeSets`, which hold only the codes the samples use |
+| 7 | the partner's envelope values (`Partner:Envelope`, below) |
+
+```powershell
+dotnet run --project src/EdiConsole -- --Ingestion:SnipLevel=1
+```
+
+#### `Ingestion:StopOnEnvelopeIssues`
+
+Decides what happens when a file's envelope (ISA, GS, GE, IEA) has issues. The file is rejected either way; the
+setting decides what its report holds:
+
+| Value | The report holds |
+|---|---|
+| `true` | the envelope's issues only; the transactions aren't validated |
+| `false` | the transactions' issues too: a complete report for a sender who is fixing a file |
+
+```powershell
+dotnet run --project src/EdiConsole -- --Ingestion:StopOnEnvelopeIssues=false
+```
+
+#### `Ingestion:RequireBillingNpi`
+
+A policy of ours, not a SNIP check, applied from SNIP level 3. It decides what happens to a file whose billing
+provider sends no NPI (2010AA NM108 `XX` and NM109):
+
+| Value | The file is |
+|---|---|
+| `true` | rejected |
+| `false` | accepted, and the NPI is stored as null |
+
+Below level 3, such a file is accepted either way.
+
+```powershell
+dotnet run --project src/EdiConsole -- --Ingestion:RequireBillingNpi=false
+```
+
+#### `Partner:Envelope`
+
+The partner profile: the envelope values of the receiver the app ingests for, checked from SNIP level 7. It holds the
+values of the reference guide in [docs/Phase 3 Plan.md](docs/Phase%203%20Plan.md):
+
+| Element | Value |
+|---|---|
+| ISA01, ISA03 | `00` |
+| ISA07 | `30` |
+| ISA08 | `161264154` |
+| ISA11 | `^` |
+| ISA16 | `:` |
+| GS03 | `161216454` |
+
+- **Only these elements can be listed.** Any other stops the run at startup.
+- **One receiver, any number of senders.** There's one profile, and it holds none of the sender's values (ISA05,
+  ISA06, GS02). At level 7, a file addressed to another receiver is rejected.
+- **The samples don't pass level 7.** None is addressed to that receiver: `837p-sample.edi` gets 3 rows, for ISA07,
+  ISA08 and GS03.
+
+```powershell
+dotnet run --project src/EdiConsole -- --Ingestion:SnipLevel=7
+```
 
 ## Logging
 

@@ -20,11 +20,20 @@ public static class ValidationServiceExtensions
         services.AddSingleton<IValidationRule<GroupScope>, UniqueTransactionControlNumberRule>();    // once per group
         services.AddSingleton<IValidationRule<GroupScope>, ImplementationReferenceRule>();           // once per group
 
+        // The partner profile (SNIP 7): the envelope values go to Validate(), except ISA07, which is a rule's.
+        services.AddOptions<PartnerOptions>().Validate(
+            options => options.Envelope.Keys.All(PartnerEnvelopeCodes.Elements.Contains),
+            "Partner:Envelope can list only these elements, in capitals: " +
+            $"{string.Join(", ", PartnerEnvelopeCodes.Elements)}.");
+        services.AddSingleton<IValidationRule<InterchangeScope>, ReceiverQualifierRule>();   // once per interchange
+
         // Each transaction set: EdiFabric's IsValid, then our rules in one walk. A rule registered as
         // IValidationRule<ClaimScope> runs once per claim, one as IValidationRule<ServiceLineScope> once per line.
         services.AddSingleton<ITransactionValidator, TransactionValidator>();
         services.AddSingleton<EdiFabricValidator>();
         services.AddSingleton<TransactionWalk>();
+        // Once per billing provider: a policy of ours, not a SNIP check, which runs from SNIP 3.
+        services.AddSingleton<IValidationRule<BillingProviderScope>, BillingProviderNpiRule>();
         services.AddSingleton<IValidationRule<SubscriberScope>, SubscriberPatientIsPersonRule>();      // once per subscriber
         services.AddSingleton<IValidationRule<SubscriberScope>, SubscriberPatientDemographicsRule>();  // once per subscriber
         services.AddSingleton<IValidationRule<SubscriberScope>, SubscriberIdRequiredRule>();           // once per subscriber

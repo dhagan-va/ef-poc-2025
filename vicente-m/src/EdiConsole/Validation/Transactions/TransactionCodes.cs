@@ -48,4 +48,10 @@ public static class TransactionCodes
     /// SV1, element 1; the component is in the message (SV101-2).
     /// </summary>
     public const string UnknownProcedureCode = "UnknownProcedureCode";
+
+    /// <summary>
+    /// The billing provider has no NPI: neither 2010AA NM108 nor NM109. A policy of ours, not a SNIP check
+    /// (<c>Ingestion:RequireBillingNpi</c>), from SNIP 3. Stored on that NM1, element 9.
+    /// </summary>
+    public const string BillingProviderNpiMissing = "BillingProviderNpiMissing";
 }

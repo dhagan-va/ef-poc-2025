@@ -1,6 +1,7 @@
 using EdiConsole.Domain.Tracking;
 using EdiConsole.Parsing;
 using EdiFabric.Core.Model.Edi;
+using Microsoft.Extensions.Options;
 
 namespace EdiConsole.Validation.Envelope;
 
@@ -22,7 +23,8 @@ namespace EdiConsole.Validation.Envelope;
 /// </remarks>
 public sealed class EnvelopeValidator(
     IEnumerable<IValidationRule<InterchangeScope>> interchangeRules,
-    IEnumerable<IValidationRule<GroupScope>> groupRules) : IEnvelopeValidator
+    IEnumerable<IValidationRule<GroupScope>> groupRules,
+    IOptions<PartnerOptions> partner) : IEnvelopeValidator
 {
     public IReadOnlyList<ValidationIssue> Validate(ParsedFile file, byte snipLevel)
     {
@@ -63,12 +65,13 @@ public sealed class EnvelopeValidator(
             .Where(rule => rule.SnipLevel is null || rule.SnipLevel <= snipLevel)
             .ToArray();
 
-        // A header and its trailer, each on its own (SNIP 1, and HIPAA's lists from 2). A missing trailer is a rule's.
+        // A header and its trailer, each on its own (SNIP 1, HIPAA's lists from 2, the partner's from 7). A missing
+        // trailer is a rule's.
         void CheckSegments(ControlSegment header, ControlSegment? trailer, string where)
         {
-            issues.AddRange(EnvelopeSegmentCheck.Run(header, where, snipLevel));
+            issues.AddRange(EnvelopeSegmentCheck.Run(header, where, snipLevel, partner.Value.Envelope));
             if (trailer is not null)
-                issues.AddRange(EnvelopeSegmentCheck.Run(trailer, where, snipLevel));
+                issues.AddRange(EnvelopeSegmentCheck.Run(trailer, where, snipLevel, partner.Value.Envelope));
         }
 
         void RunAll<T>(IValidationRule<T>[] rules, T scope)
