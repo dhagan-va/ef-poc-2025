@@ -8,10 +8,10 @@ namespace EDI837.Services.Tests;
 public class EdiFabricServiceTests
 {
     private static EdiFabricService CreateSystemUnderTest(
-        IApplicationSettings? settings = null
+        IEdiFabricSettings? settings = null
     )
         => new(
-            settings ?? Mock.Of<IApplicationSettings>(),
+            settings ?? Mock.Of<IEdiFabricSettings>(),
             Mock.Of<ILogger<EdiFabricService>>()
         );
 
@@ -23,7 +23,7 @@ public class EdiFabricServiceTests
             // Arrange
             var invalidKey = "123912391283458234123";
             var service = CreateSystemUnderTest(
-                Mock.Of<IApplicationSettings>(appSettings => appSettings.EdiFabric == Mock.Of<IEdiFabricSettings>(efs => efs.LicenseKey == invalidKey))
+                Mock.Of<IEdiFabricSettings>(efs => efs.LicenseKey == invalidKey)
             );
 
             // Act
@@ -45,7 +45,7 @@ public class EdiFabricServiceTests
             // Arrange
             var emptyKey = "";
             var service = CreateSystemUnderTest(
-                Mock.Of<IApplicationSettings>(appSettings => appSettings.EdiFabric == Mock.Of<IEdiFabricSettings>(efs => efs.LicenseKey == emptyKey))
+                Mock.Of<IEdiFabricSettings>(efs => efs.LicenseKey == emptyKey)
             );
 
             // Act

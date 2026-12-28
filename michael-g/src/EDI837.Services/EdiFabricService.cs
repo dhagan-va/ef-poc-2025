@@ -9,17 +9,17 @@ using Microsoft.Extensions.Logging;
 namespace EDI837.Services;
 
 internal partial class EdiFabricService(
-    IApplicationSettings settings,
+    IEdiFabricSettings settings,
     ILogger<EdiFabricService> logger
 ) : IEdiFabricService
 {
-    private readonly IApplicationSettings _settings = settings;
+    private readonly IEdiFabricSettings _settings = settings;
     private readonly ILogger _logger = logger;
     private const string _licenseNotFoundMessage = "There was no configured EdiFabric license key found";
 
     public Result LoadLicense()
     {
-        var key = _settings.EdiFabric.LicenseKey;
+        var key = _settings.LicenseKey;
 
         if (string.IsNullOrWhiteSpace(key))
         {
@@ -29,7 +29,7 @@ internal partial class EdiFabricService(
 
         try
         {
-            License.EnsureToken(key, _settings.EdiFabric.CacheRefreshRateInMinutes);
+            License.EnsureToken(key, _settings.CacheRefreshRateInMinutes);
             LogLicenseValidatedInfo();
         }
         catch (Exception exception)

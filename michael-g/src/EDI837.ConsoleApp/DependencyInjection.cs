@@ -1,4 +1,5 @@
 ﻿using EDI837.Common.Settings;
+using EDI837.ConsoleApp.Interfaces.Settings;
 using EDI837.ConsoleApp.Settings;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -8,7 +9,8 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddConsoleAppDependencies(this IServiceCollection services)
     {
-        services.AddScoped<IApplicationSettings, ApplicationSettings>();
+        services.AddSingleton<IApplicationSettings, ApplicationSettings>()
+            .AddSingleton<IEdiFabricSettings, EdiFabricSettings>();
 
         return services;
     }

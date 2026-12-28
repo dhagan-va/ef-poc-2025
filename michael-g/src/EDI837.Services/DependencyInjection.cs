@@ -13,7 +13,7 @@ public static class DependencyInjection
         services
             .AddRepositoryDependencies(configuration)
             .AddScoped<IEdi837IngestionService, Edi837IngestionService>()
-            .AddScoped<IEdiFabricService, EdiFabricService>()
+            .AddSingleton<IEdiFabricService, EdiFabricService>()
             .AddSingleton<IFileSystem, FileSystem>();
 
         return services;

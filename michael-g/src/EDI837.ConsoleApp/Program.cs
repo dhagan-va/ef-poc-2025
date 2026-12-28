@@ -1,6 +1,6 @@
 ﻿using dotenv.net.Configuration;
 using EDI837.ConsoleApp;
-using EDI837.ConsoleApp.Settings;
+using EDI837.ConsoleApp.Services;
 using EDI837.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -15,13 +15,10 @@ var host = Host.CreateDefaultBuilder(args)
             var config = context.Configuration;
             services.AddConsoleAppDependencies()
                 .AddServicesDependencies(config)
-                .AddScoped<App>();
+                .AddHostedService<AppHostedService>();
         }
     );
 
-var builder = host.Build();
-
-using var scope = builder.Services.CreateScope();
-var app = scope.ServiceProvider.GetRequiredService<App>();
+var app = host.Build();
 
 await app.RunAsync(cts.Token);

@@ -1,29 +1,24 @@
-﻿using EDI837.Common.Settings;
+﻿using EDI837.Common.Extensions;
+using EDI837.Common.Settings;
 using Microsoft.Extensions.Configuration;
 
 namespace EDI837.ConsoleApp.Settings;
 
 internal sealed class EdiFabricSettings(IConfiguration configuration): IEdiFabricSettings
 {
-    public string? LicenseKey { get; } = ParseKey(configuration);
+    private const int _defaultCacheRefreshMinutes = 3600;
 
-    public int CacheRefreshRateInMinutes { get; } = configuration.GetValue("CACHE_REFRESH_RATE_MINUTES", 3600);
+    public string? LicenseKey { get; } = configuration.ParseValue(
+        key => key,
+        ["edifabric-key", "EDIFABRIC_KEY"]
+    );
 
-    /// <summary>
-    /// Retrieves an EdiFabrice key from either the CLI or .env
-    /// <para>
-    /// Prioritizes CLI if provided
-    /// </para>
-    /// </summary>
-    /// <param name="configuration"></param>
-    /// <returns></returns>
-    private static string? ParseKey(IConfiguration configuration)
-    {
-        var cliKey = configuration.GetValue<string>("edifabric-key");
-        if (!string.IsNullOrWhiteSpace(cliKey))
-        {
-            return cliKey;
-        }
-        return configuration.GetValue<string>("EDIFABRIC_KEY");
-    }
+    public int CacheRefreshRateInMinutes { get; } = configuration.ParseValue(
+        refresh => int.TryParse(refresh, out var refreshCache)
+            ? Math.Clamp(Math.Abs(refreshCache), 10, _defaultCacheRefreshMinutes)
+            : _defaultCacheRefreshMinutes,
+        ["CACHE_REFRESH_RATE_MINUTES"],
+        () => _defaultCacheRefreshMinutes
+    );
+
 }
