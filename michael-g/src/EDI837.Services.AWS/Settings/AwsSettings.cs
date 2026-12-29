@@ -18,7 +18,7 @@ internal class AwsSettings(IConfiguration configuration) : IAwsSettings
 
     public string? BucketName { get; } = configuration.ParseValue(
         key => key,
-        ["AWS:BucketName"]
+        ["aws-bucket-name", "AWS:BucketName"]
     );
 
     public Uri? ServiceUri { get; } = configuration.ParseValue(

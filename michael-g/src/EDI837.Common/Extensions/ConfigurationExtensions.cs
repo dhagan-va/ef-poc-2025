@@ -11,7 +11,7 @@ public static class ConfigurationExtensions
     /// Determine how the found value should be returned
     /// </param>
     /// <param name="keyNames">
-    /// A collection of potential related configuration key names
+    /// A collection of related configuration key names
     /// to try to read from
     /// <para>
     /// NOTE: The order specified is important as the first not null

@@ -1,4 +1,4 @@
-﻿using EDI837.Common.Settings;
+﻿using EDI837.Services.Interfaces.Settings;
 using Microsoft.Extensions.Logging;
 using Moq;
 

@@ -64,12 +64,13 @@ internal partial class AwsService(
                 using var ms = new MemoryStream();
                 await getObjResponse.ResponseStream.CopyToAsync(ms, cancellationToken);
 
+                var name = getObjResponse.Key;
                 candidates.Add(
                     new()
                     {
-                        Name = getObjResponse.Key,
+                        Name = name,
                         RawData = ms.ToArray(),
-                        Source = bucketName,
+                        Source = $"{bucketName}/{name}",
                         SourceSystem = SourceSystem
                     }
                 );
@@ -85,7 +86,7 @@ internal partial class AwsService(
 
     public async Task<Result> MarkAsHandledAsync(Edi837Candidate candidate, bool isFailure, CancellationToken cancellationToken)
     {
-        if (candidate.SourceSystem != SourceSystemCode.AWS)
+        if (candidate.SourceSystem != SourceSystem)
         {
             return Result.Failure([$"{candidate.Name} originated from {candidate.SourceSystem} and cannot be handled here"]);
         }

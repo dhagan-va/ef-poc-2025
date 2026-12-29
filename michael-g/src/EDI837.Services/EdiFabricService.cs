@@ -1,6 +1,6 @@
 ﻿using EDI837.Common.Models;
 using EDI837.Common.Services;
-using EDI837.Common.Settings;
+using EDI837.Services.Interfaces.Settings;
 using EdiFabric;
 using EdiFabric.Core.Model.Edi;
 using EdiFabric.Framework.Readers;
@@ -53,7 +53,12 @@ internal partial class EdiFabricService(
     {
         try
         {
-            var (isValid, errorContext) = await template.IsValidAsync(cancellationToken);
+            LogTemplateValidationInfo(_settings.ValidationLevel);
+
+            var (isValid, errorContext) = await template.IsValidAsync(
+                cancellationToken,
+                new() { ValidationLevel = _settings.ValidationLevel }
+            );
             if (!isValid)
             {
                 var errors = errorContext.Flatten();
@@ -81,5 +86,8 @@ internal partial class EdiFabricService(
 
     [LoggerMessage(EventId = 4, Level = LogLevel.Information, Message = "EdiFabric License Validated")]
     private partial void LogLicenseValidatedInfo();
+
+    [LoggerMessage(EventId = 5, Level = LogLevel.Information, Message = "Validating file with SNIP level '{validationLevel}'")]
+    private partial void LogTemplateValidationInfo(ValidationLevel validationLevel);
     #endregion
 }

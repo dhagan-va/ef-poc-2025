@@ -53,7 +53,7 @@ internal partial class FileSystemService(
         var candidates = new List<Edi837Candidate>();
         foreach (var file in files)
         {
-            byte[] bytes;
+            var bytes = Array.Empty<byte>();
             try
             {
                 bytes = await _fileSystem.File.ReadAllBytesAsync(file.FullName, cancellationToken);
@@ -78,7 +78,7 @@ internal partial class FileSystemService(
 
     public async Task<Result> MarkAsHandledAsync(Edi837Candidate candidate, bool isFailure, CancellationToken cancellationToken)
     {
-        if (candidate.SourceSystem != SourceSystemCode.FileSystem)
+        if (candidate.SourceSystem != SourceSystem)
         {
             return Result.Failure([$"{candidate.Name} originated from {candidate.SourceSystem} and cannot be handled here"]);
         }
@@ -96,7 +96,7 @@ internal partial class FileSystemService(
         }
         catch (IOException ex)
         {
-            // still in use: leave it for the next sweep
+            // Still in use: leave it for the next sweep
             return Result.Failure<Edi837Candidate?>(ex);
         }
 

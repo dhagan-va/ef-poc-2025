@@ -84,18 +84,23 @@ internal partial class AppHostedService(
 
         foreach (var candidate in candidates)
         {
-            // run ingest service within its own scope so it has its own
+            // Run ingest service within its own scope so it has its own
             // DbContext
             await using var scope = _scopeFactory.CreateAsyncScope();
             var ingestion = scope.ServiceProvider.GetRequiredService<IEdi837IngestionService>();
 
             var result = await ingestion.IngestAsync(candidate, cancellationToken);
+            var isFailure = result.IsFailure;
 
             cancellationToken.ThrowIfCancellationRequested(); // don't fail a file on shutdown
 
-            await source.MarkAsHandledAsync(candidate, result.IsFailure, cancellationToken);
+            var handleResult = await source.MarkAsHandledAsync(candidate, isFailure, cancellationToken);
+            if (handleResult.IsFailure)
+            {
+                LogMarkAsHandledIssueWarning(candidate.Name, string.Join(';', handleResult.Errors));
+            }
 
-            if (result.IsFailure)
+            if (isFailure)
             {
                 OutputErrors(result.Errors);
             }
@@ -144,7 +149,6 @@ internal partial class AppHostedService(
                         Console.WriteLine($"{dupePcn}");
                     }
                 }
-
                 Console.WriteLine();
             }
             Console.WriteLine("========================================================================");
@@ -166,5 +170,8 @@ internal partial class AppHostedService(
 
     [LoggerMessage(EventId = 5, Level = LogLevel.Information, Message = "No data was found within source system '{sourceSystem}'.  The next check will be at '{nextRun}'")]
     private partial void LogNoCandidatesFoundInfo(SourceSystemCode sourceSystem, DateTime nextRun);
+
+    [LoggerMessage(EventId = 6, Level = LogLevel.Warning, Message = "There was an issue trying to mark '{name}' as handled: '{message}'")]
+    private partial void LogMarkAsHandledIssueWarning(string name, string message);
     #endregion
 }

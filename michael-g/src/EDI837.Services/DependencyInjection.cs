@@ -1,8 +1,9 @@
 ﻿using EDI837.Common.Services;
 using EDI837.Data.Repositories;
+using EDI837.Services.Interfaces.Settings;
+using EDI837.Services.Settings;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using System.IO.Abstractions;
 
 namespace EDI837.Services;
 
@@ -13,8 +14,8 @@ public static class DependencyInjection
         services
             .AddRepositoryDependencies(configuration)
             .AddScoped<IEdi837IngestionService, Edi837IngestionService>()
-            .AddSingleton<IEdiFabricService, EdiFabricService>()
-            .AddSingleton<IFileSystem, FileSystem>();
+            .AddSingleton<IEdiFabricSettings, EdiFabricSettings>()
+            .AddSingleton<IEdiFabricService, EdiFabricService>();
 
         return services;
     }

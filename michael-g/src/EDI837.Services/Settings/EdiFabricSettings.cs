@@ -1,8 +1,9 @@
 ﻿using EDI837.Common.Extensions;
-using EDI837.Common.Settings;
+using EDI837.Services.Interfaces.Settings;
+using EdiFabric.Core.Model.Edi;
 using Microsoft.Extensions.Configuration;
 
-namespace EDI837.ConsoleApp.Settings;
+namespace EDI837.Services.Settings;
 
 internal sealed class EdiFabricSettings(IConfiguration configuration): IEdiFabricSettings
 {
@@ -21,4 +22,15 @@ internal sealed class EdiFabricSettings(IConfiguration configuration): IEdiFabri
         () => _defaultCacheRefreshMinutes
     );
 
+    public ValidationLevel ValidationLevel { get; } = configuration.ParseValue(
+        valLevel => valLevel switch
+        {
+            "1" or "SyntaxOnly_SNIP1" => ValidationLevel.SyntaxOnly_SNIP1,
+            "3" or "Balancing_SNIP3" => ValidationLevel.Balancing_SNIP3,
+            "4" or "InterSegment_SNIP4" => ValidationLevel.InterSegment_SNIP4,
+            _ => ValidationLevel.LimitsAndCodes_SNIP2
+        },
+        ["ValidationLevel", "VALIDATION_LEVEL"],
+        () => ValidationLevel.LimitsAndCodes_SNIP2
+    );
 }
