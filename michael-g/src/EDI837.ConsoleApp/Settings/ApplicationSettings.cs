@@ -9,12 +9,6 @@ internal sealed class ApplicationSettings(
 ) : IApplicationSettings
 {
     private const int _defaultIntervalSeconds = 10;
-    private const int _defaultBatchLimit = 10;
-
-    public DirectoryInfo? SourceDirectory { get; } = configuration.ParseValue(
-        dir => new DirectoryInfo(dir),
-        ["source-directory", "SourceDirectory", "SOURCE_DIRECTORY"]
-    );
 
     public TimeSpan Interval { get; } = configuration.ParseValue(
         interval => TimeSpan.FromSeconds(
@@ -24,13 +18,5 @@ internal sealed class ApplicationSettings(
         ),
         ["IntervalSeconds", "INTERVAL_SECONDS"],
         () => TimeSpan.FromSeconds(_defaultIntervalSeconds)
-    );
-
-    public int BatchLimit { get; } = configuration.ParseValue(
-        batchLimit => int.TryParse(batchLimit, out var limit)
-            ? Math.Clamp(Math.Abs(limit), 1, 100)
-            : _defaultBatchLimit,
-        ["BatchLimit", "BATCH_LIMIT"],
-        () => _defaultBatchLimit
     );
 }

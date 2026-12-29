@@ -34,7 +34,11 @@ public static class ConfigurationExtensions
             var value = configuration[keyName];
             if (!string.IsNullOrWhiteSpace(value))
             {
-                return parseFunc(value);
+                var parsedValued = parseFunc(value);
+                if (parsedValued != null)
+                {
+                    return parsedValued;
+                }
             }
         }
 

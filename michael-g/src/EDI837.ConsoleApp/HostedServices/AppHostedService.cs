@@ -1,4 +1,5 @@
-﻿using EDI837.Common.Models;
+﻿using EDI837.Common.Enums;
+using EDI837.Common.Models;
 using EDI837.Common.Services;
 using EDI837.ConsoleApp.Interfaces.Settings;
 using Microsoft.Extensions.DependencyInjection;
@@ -10,6 +11,7 @@ namespace EDI837.ConsoleApp.Services;
 internal partial class AppHostedService(
     IEdiFabricService ediService,
     IApplicationSettings settings,
+    IEnumerable<IEdi837SourceSystemService> sourceSystemServices,
     IServiceScopeFactory scopeFactory,
     IHostApplicationLifetime lifetime,
     ILogger<AppHostedService> logger
@@ -18,10 +20,9 @@ internal partial class AppHostedService(
     private readonly IEdiFabricService _ediService = ediService;
     private readonly ILogger _logger = logger;
     private readonly IApplicationSettings _settings = settings;
+    private readonly IEnumerable<IEdi837SourceSystemService> _sourceSystemServices = sourceSystemServices;
     private readonly IHostApplicationLifetime _lifetime = lifetime;
     private readonly IServiceScopeFactory _scopeFactory = scopeFactory;
-
-    private const string _logDirectoryMissingErrorMessage = "The source directory could not be found or was not specified.  Check that a configuration for 'SourceDirectory' in appsettings.json contains a valid directory path.";
 
     public override Task StartAsync(CancellationToken cancellationToken)
     {
@@ -48,63 +49,51 @@ internal partial class AppHostedService(
         using var timer = new PeriodicTimer(_settings.Interval);
         do
         {
-            try
+            foreach (var sourceSystemService in _sourceSystemServices.Where(s => s.IsEnabled))
             {
-                await DoWork(stoppingToken);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                LogServiceError(ex.Message, ex);
+                try
+                {
+                    await DoWork(sourceSystemService, stoppingToken);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    LogServiceError(ex.Message, ex);
+                }
             }
         }
         while (await timer.WaitForNextTickAsync(stoppingToken));
     }
 
-    private async Task DoWork(CancellationToken cancellationToken)
+    private async Task DoWork(IEdi837SourceSystemService source, CancellationToken cancellationToken)
     {
-        var directory = _settings.SourceDirectory;
-        if (directory is null || !directory.Exists)
+        var getNextBatchResult = await source.GetNextBatchAsync(cancellationToken);
+        if (getNextBatchResult.IsFailure)
         {
-            LogDirectoryNotFoundError();
-            OutputErrors([_logDirectoryMissingErrorMessage]);
+            OutputErrors(getNextBatchResult.Errors);
             return;
         }
 
-        LogDirectoryCheckInfo(directory.FullName);
+        var candidates = getNextBatchResult.Value;
 
-        var ediFiles = directory.GetFiles("*.edi")
-            .Take(_settings.BatchLimit)
-            .ToList();
-        if (ediFiles.Count <= 0)
+        if (!candidates.Any())
         {
             var nextRun = DateTime.UtcNow + _settings.Interval;
-            LogNoFilesFoundInfo(directory.FullName, nextRun);
+            LogNoCandidatesFoundInfo(source.SourceSystem, nextRun);
             return;
         }
 
-        var fileCount = Math.Min(ediFiles.Count, _settings.BatchLimit);
-        var filesProcessd = 0;
-
-        foreach (var  ediFile in ediFiles)
+        foreach (var candidate in candidates)
         {
-            LogProcessIterationInfo(++filesProcessd, fileCount);
-
             // run ingest service within its own scope so it has its own
             // DbContext
             await using var scope = _scopeFactory.CreateAsyncScope();
             var ingestion = scope.ServiceProvider.GetRequiredService<IEdi837IngestionService>();
 
-            var result = await ingestion.IngestAsync(ediFile, cancellationToken);
+            var result = await ingestion.IngestAsync(candidate, cancellationToken);
 
-            // Ensure there's a directory for either failed/processed edi files
-            // so they don't sit in the source directory and get processed again
-            var target = directory.CreateSubdirectory(
-                result.IsFailure
-                    ? "failed"
-                    : "processed"
-            );
+            cancellationToken.ThrowIfCancellationRequested(); // don't fail a file on shutdown
 
-            ediFile.MoveTo(Path.Combine(target.FullName, ediFile.Name), true);
+            await source.MarkAsHandledAsync(candidate, result.IsFailure, cancellationToken);
 
             if (result.IsFailure)
             {
@@ -175,16 +164,7 @@ internal partial class AppHostedService(
     [LoggerMessage(EventId = 4, Level = LogLevel.Information, Message = "Stopping '{name}' service...")]
     private partial void LogServiceStoppingInfo(string name);
 
-    [LoggerMessage(EventId = 5, Level = LogLevel.Error, Message = _logDirectoryMissingErrorMessage)]
-    private partial void LogDirectoryNotFoundError();
-
-    [LoggerMessage(EventId = 6, Level = LogLevel.Information, Message = "Checking '{directoryPath}' for new edi files...")]
-    private partial void LogDirectoryCheckInfo(string directoryPath);
-
-    [LoggerMessage(EventId = 7, Level = LogLevel.Information, Message = "No edi files found in '{directoryPath}'; next run is at '{nextRunTime}'")]
-    private partial void LogNoFilesFoundInfo(string directoryPath, DateTime nextRunTime);
-
-    [LoggerMessage(EventId = 8, Level = LogLevel.Information, Message = "Processing file '{current}' out of '{total}'")]
-    private partial void LogProcessIterationInfo(int current, int total);
+    [LoggerMessage(EventId = 5, Level = LogLevel.Information, Message = "No data was found within source system '{sourceSystem}'.  The next check will be at '{nextRun}'")]
+    private partial void LogNoCandidatesFoundInfo(SourceSystemCode sourceSystem, DateTime nextRun);
     #endregion
 }

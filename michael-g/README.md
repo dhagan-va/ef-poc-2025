@@ -1,44 +1,30 @@
 # EDI 837P Ingestion
 
-A .NET 10 console application that reads an X12 837P (professional claim) file with EdiFabric, validates it, and stores it in SQL Server Express using Entity Framework Core.
+A .NET 10 background service that polls a directory and/or an S3 bucket for X12 837P (professional claim) files, validates them with EdiFabric, and stores them in SQL Server Express using Entity Framework Core.
 
 ## Prerequisites
 
 - .NET 10 SDK
 - SQL Server Express
-- An EdiFabric license key (a trial key works). See [EdiFabric licensing](https://www.edifabric.com/docs/edifabric-net/licensing.html) for how to get one
+- An EdiFabric license key (a trial key works). See [EdiFabric licensing](https://www.edifabric.com/docs/edifabric-net/licensing.html)
 - EF Core CLI tools: `dotnet tool install --global dotnet-ef --version "10.*"`
+- For S3 only: Python with moto (`python -m pip install "moto[server]"`) and the AWS CLI (`winget install Amazon.AWSCLI`)
 
 ## Setup
 
-Start in the `michael-g/` folder unless a step changes folders. The examples use PowerShell.
+The examples use PowerShell and start in the `michael-g/` folder.
 
-1. Restore and build:
+1. Build:
 
    ```powershell
-   dotnet restore EDI837.slnx
    dotnet build EDI837.slnx
    ```
 
-2. Set the connection string. Create an `appsettings.json` file in both `src/EDI837.ConsoleApp` (used to run the app) and `src/EDI837.Data.Sql.EfCore` (used by migrations). Adjust the server name to match your instance.
+2. Create the settings files. In both `src/EDI837.ConsoleApp` and `src/EDI837.Data.Sql.EfCore`, copy `appsettings.Development.example.json` to `appsettings.json` and set the connection string for your SQL Server instance.
 
-   ```json
-   {
-     "ConnectionStrings": {
-       "HIPAA_5010": "Server=.\\SQLEXPRESS;Database=Hipaa5010;Trusted_Connection=True;TrustServerCertificate=True"
-     }
-   }
-   ```
+3. Set the license key. In `src/EDI837.ConsoleApp`, copy `.env.sample` to `.env` and add your key, or set the `EDIFABRIC_KEY` environment variable.
 
-   You can copy `appsettings.Development.example.json` in each of those folders and rename the copy to `appsettings.json`. The `appsettings.json` files are excluded by `.gitignore`, so each developer creates their own. A `ConnectionStrings__HIPAA_5010` environment variable also works and overrides the file.
-
-3. Set the license key (skip if it's already in `.env`):
-
-   ```powershell
-   $env:EDIFABRIC_KEY = "<your-key>"
-   ```
-
-4. Create the database from the migrations:
+4. Create the database:
 
    ```powershell
    cd src/EDI837.Data.Sql.EfCore
@@ -46,56 +32,91 @@ Start in the `michael-g/` folder unless a step changes folders. The examples use
    cd ../..
    ```
 
-## Run
+5. Create the inbox folder:
 
-Run from the console project folder so that `appsettings.json` is found:
+   ```powershell
+   New-Item -ItemType Directory -Force samples/inbox
+   ```
+
+## Run with a directory
 
 ```powershell
 cd src/EDI837.ConsoleApp
-dotnet run -- --input ../../samples/837P.edi
+dotnet run
 ```
 
-The application prints a summary for each transaction: its ID, whether it is a duplicate, the number of claims added, and any duplicate patient control numbers.
+Run from this folder so `appsettings.json` is found. In a second terminal, from `michael-g/`, add a file:
+
+```powershell
+Copy-Item samples/837P.edi samples/inbox/
+# or generate random claims
+.\scripts\Initialize-TestData.ps1 -Directory samples/inbox -Count 3
+```
+
+The service sweeps immediately and then on each interval. Handled files move to `processed/` or `failed/` under the source directory. Stop it with Ctrl+C.
+
+## Run with S3 (moto)
+
+1. Start moto in its own terminal:
+
+   ```powershell
+   python -m moto.server -p 5000
+   ```
+
+2. Create the buckets (repeat after restarting moto):
+
+   ```powershell
+   .\scripts\Initialize-TestData.ps1 -Bucket test-bucket -Count 0
+   ```
+
+3. Set `AWS:IsEnabled` to `true` and start the service.
+
+4. Upload claims:
+
+   ```powershell
+   .\scripts\Initialize-TestData.ps1 -Bucket test-bucket -Count 3
+   ```
+
+Handled objects move to the `processed` or `failed` bucket.
+
+If PowerShell blocks the script, run `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass` first.
 
 ## Configuration
 
-| Setting | Source | Required | Default |
-|---|---|---|---|
-| Input file | `--input <path>` | Yes | none |
-| License key | `EDIFABRIC_KEY` (environment or `.env`), or `--edifabric-key <key>` to override | Yes | none |
-| Database | `ConnectionStrings:HIPAA_5010` in `appsettings.json`, or `ConnectionStrings__HIPAA_5010` | Yes | none |
-| License cache refresh (minutes) | `CACHE_REFRESH_RATE_MINUTES` | No | 3600 |
+Settings can come from `appsettings.json`, environment variables (use `__` in place of `:`) or the command line (`--Key value`).
 
-### License key
+| Setting | Default | Notes |
+|---|---|---|
+| `ConnectionStrings:HIPAA_5010` | none | Required |
+| `EDIFABRIC_KEY` or `--edifabric-key` | none | Required. The command-line key overrides the stored one |
+| `CACHE_REFRESH_RATE_MINUTES` | 3600 | 10 to 3600 |
+| `IntervalSeconds` | 10 | 10 to 3600 |
+| `FileSystem:IsEnabled` | false | |
+| `FileSystem:SourceDirectory` or `--source-directory` | none | Required if enabled |
+| `FileSystem:BatchLimit` | 10 | 1 to 10 files per sweep |
+| `AWS:IsEnabled` | false | |
+| `AWS:ServiceURI` | `http://127.0.0.1:5000` | |
+| `AWS:AccessKey`, `AWS:SecretKey`, `AWS:BucketName` | none | Required if enabled |
+| `AWS:BatchLimit` | 1 | 1 to 10 objects per sweep |
 
-Set `EDIFABRIC_KEY` once, either as an environment variable or in `src/EDI837.ConsoleApp/.env` (copy `.env.sample` and add your key).
-
-Pass `--edifabric-key` only if no stored value exists, or to override it for one run:
-
-```powershell
-dotnet run -- --input ../../samples/837P.edi --edifabric-key "<your-key>"
-```
-
-Do not commit keys, `.env` files or connection strings.
+Do not commit `appsettings.json`, `.env` files or keys.
 
 ## Tests
-
-From the `michael-g/` folder:
 
 ```powershell
 dotnet test tests/EDI837.Tests/EDI837.Services.Tests.csproj
 ```
 
-The NUnit tests cover a missing file, a successful parse and mapping, and missing or invalid license keys. They mock the repository, so no database is needed.
+The tests cover ingestion with no data, a successful ingest, and a missing or invalid license. They do not need a database.
 
 ## Architecture
 
-See [docs/architecture.md](docs/architecture.md) for project responsibilities, the ingestion flow, database design and duplicate handling.
+See [docs/architecture.md](docs/architecture.md).
 
 ## Data sensitivity
 
-837 files carry protected health information, and this application stores the raw file and claim details unencrypted by its own code. Use test data only unless the database is secured appropriately.
+837 files carry protected health information. The raw file and claim details are not encrypted by this application, so use test data only unless storage is secured.
 
 ## Scope
 
-Only 837P is processed. S3 ingestion (Phase 2) and configurable SNIP validation levels (Phase 3) are not implemented.
+Only 837P is processed. Configurable SNIP validation levels (Phase 3) are not implemented.

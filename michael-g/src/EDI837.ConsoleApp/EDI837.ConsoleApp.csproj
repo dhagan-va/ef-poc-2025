@@ -34,6 +34,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\EDI837.Common\EDI837.Common.csproj" />
+    <ProjectReference Include="..\EDI837.Services.AWS\EDI837.Services.AWS.csproj" />
+    <ProjectReference Include="..\EDI837.Services.FileSystem\EDI837.Services.FileSystem.csproj" />
     <ProjectReference Include="..\EDI837.Services\EDI837.Services.csproj" />
   </ItemGroup>
 

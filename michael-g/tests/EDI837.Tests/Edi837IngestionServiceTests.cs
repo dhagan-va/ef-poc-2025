@@ -1,12 +1,13 @@
-﻿using EDI837.Common.Models;
+﻿using EDI837.Common.Enums;
+using EDI837.Common.Models;
 using EDI837.Common.Repositories;
 using EDI837.Common.Services;
 using EDI837.Services.Tests.Helpers;
 using EdiFabric.Core.Model.Edi;
 using Microsoft.Extensions.Logging;
 using Moq;
-using System.IO.Abstractions;
 using System.IO.Abstractions.TestingHelpers;
+using System.Text;
 
 namespace EDI837.Services.Tests;
 
@@ -15,50 +16,46 @@ public class Edi837IngestionServicesTests
 {
     private static Edi837IngestionService CreateSystemUnderTest(
         IEdi837Repository repository,
-        IEdiFabricService ediService,
-        IFileSystem fileSystem
+        IEdiFabricService ediService
     )
         => new(
             repository,
             ediService,
-            fileSystem,
             Mock.Of<ILogger<Edi837IngestionService>>()
         );
 
     public class When_invoking_service()
     {
         [Test]
-        public async Task Then_should_fail_when_invalid_file_path()
+        public async Task Then_should_fail_give_no_data()
         {
             // Arrange
             var invalidFile = new FileInfo(@"C:\BadPath\837.edi");
             var repo = Mock.Of<IEdi837Repository>();
             var ediService = Mock.Of<IEdiFabricService>();
 
-            var fileSystem = new MockFileSystem(
-                new Dictionary<string, MockFileData>
-                {
-                    { @"C:\test\837.edi", new MockFileData(Test837PBuilder.RawEdi) }
-                }
-            );
-
+            var candidate = new Edi837Candidate()
+            {
+                Name = "837.edi",
+                Source = invalidFile.FullName,
+                SourceSystem = SourceSystemCode.FileSystem,
+                RawData = []
+            };
 
             var service = CreateSystemUnderTest(
                 repo,
-                ediService,
-                fileSystem
+                ediService
             );
 
             // Act
-            var result = await service.IngestAsync(invalidFile, CancellationToken.None);
+            var result = await service.IngestAsync(candidate, CancellationToken.None);
 
             // Assert
             Assert.Multiple(
                 () =>
                 {
                     Assert.That(result.IsFailure, Is.True);
-                    Assert.That(result.Exception, Is.Not.Null);
-                    Assert.That(result.Errors.First(), Does.Contain("Could not find file"));
+                    Assert.That(result.Errors[0], Does.Contain("No file data was found"));
                 }
             );
         }
@@ -92,6 +89,14 @@ public class Edi837IngestionServicesTests
                 .Setup(svc => svc.ValidateAsync(It.IsAny<EdiMessage>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(Result.Success());
 
+            var candidate = new Edi837Candidate()
+            {
+                Name = "837.edi",
+                Source = file.FullName,
+                SourceSystem = SourceSystemCode.FileSystem,
+                RawData = Encoding.UTF8.GetBytes(Test837PBuilder.RawEdi)
+            };
+
             var fileSystem = new MockFileSystem(
                 new Dictionary<string, MockFileData>
                 {
@@ -101,12 +106,11 @@ public class Edi837IngestionServicesTests
             
             var service = CreateSystemUnderTest(
                 repo,
-                ediService,
-                fileSystem
+                ediService
             );
 
             // Act
-            var result = await service.IngestAsync(file, CancellationToken.None);
+            var result = await service.IngestAsync(candidate, CancellationToken.None);
 
             // Assert
             Assert.Multiple(
