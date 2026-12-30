@@ -8,12 +8,12 @@ internal class AwsSettings(IConfiguration configuration) : IAwsSettings
 {
     public string? AccessKey { get; } = configuration.ParseValue(
         key => key,
-        ["AWS:AccessKey"]
+        ["AWS:AccessKey", "AWS_ACCESS_KEY"]
     );
 
     public string? SecretKey { get; } = configuration.ParseValue(
         key => key,
-        ["AWS:SecretKey"]
+        ["AWS:SecretKey", "AWS_SECRET_KEY"]
     );
 
     public string? BucketName { get; } = configuration.ParseValue(
@@ -23,7 +23,7 @@ internal class AwsSettings(IConfiguration configuration) : IAwsSettings
 
     public Uri? ServiceUri { get; } = configuration.ParseValue(
         uri => new Uri(uri),
-        ["AWS:ServiceURI"],
+        ["AWS:ServiceUri"],
         () => new Uri("http://127.0.0.1:5000")
     );
     public int BatchLimit { get; } = configuration.ParseValue(

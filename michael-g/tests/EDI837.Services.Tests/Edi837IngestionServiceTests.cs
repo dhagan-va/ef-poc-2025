@@ -27,7 +27,7 @@ public class Edi837IngestionServicesTests
     public class When_invoking_service()
     {
         [Test]
-        public async Task Then_should_fail_give_no_data()
+        public async Task Then_should_fail_given_no_data()
         {
             // Arrange
             var invalidFile = new FileInfo(@"C:\BadPath\837.edi");
@@ -38,7 +38,7 @@ public class Edi837IngestionServicesTests
             {
                 Name = "837.edi",
                 Source = invalidFile.FullName,
-                SourceSystem = SourceSystemCode.FileSystem,
+                SourceSystem = SourceSystemCode.File,
                 RawData = []
             };
 
@@ -93,7 +93,7 @@ public class Edi837IngestionServicesTests
             {
                 Name = "837.edi",
                 Source = file.FullName,
-                SourceSystem = SourceSystemCode.FileSystem,
+                SourceSystem = SourceSystemCode.File,
                 RawData = Encoding.UTF8.GetBytes(Test837PBuilder.RawEdi)
             };
 

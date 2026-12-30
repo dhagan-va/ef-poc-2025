@@ -1,19 +1,19 @@
 ﻿using EDI837.Common.Enums;
 using EDI837.Common.Models;
 using EDI837.Common.Services;
-using EDI837.Services.FileSystem.Interfaces.Settings;
+using EDI837.Services.File.Interfaces.Settings;
 using Microsoft.Extensions.Logging;
 using System.IO.Abstractions;
 
-namespace EDI837.Services.FileSystem.Services;
+namespace EDI837.Services.File.Services;
 
-internal partial class FileSystemService(
-    IFileSystemSettings settings,
+internal partial class FileService(
+    IFileSettings settings,
     IFileSystem fileSystem,
-    ILogger<FileSystemService> logger
+    ILogger<FileService> logger
 ) : IEdi837SourceSystemService
 {
-    private readonly IFileSystemSettings _settings = settings;
+    private readonly IFileSettings _settings = settings;
     private readonly IFileSystem _fileSystem = fileSystem;
     private readonly ILogger _logger = logger;
 
@@ -23,11 +23,16 @@ internal partial class FileSystemService(
 
     public string Source => $"{SourceSystem}:{_settings.SourceDirectory}";
 
-    public SourceSystemCode SourceSystem { get; } = SourceSystemCode.FileSystem;
+    public SourceSystemCode SourceSystem { get; } = SourceSystemCode.File;
 
     public async Task<Result<IEnumerable<Edi837Candidate>>> GetNextBatchAsync(CancellationToken cancellationToken)
     {
-        var directory = _settings.SourceDirectory!;
+        if (!IsEnabled)
+        {
+            return Result.Success<IEnumerable<Edi837Candidate>>([]);
+        }
+
+        var directory = _fileSystem.DirectoryInfo.Wrap(_settings.SourceDirectory);
 
         if (directory is null || !directory.Exists)
         {
@@ -38,9 +43,7 @@ internal partial class FileSystemService(
 
         LogDirectoryCheckInfo(directory.FullName);
 
-        var files = _fileSystem.DirectoryInfo
-            .Wrap(directory)
-            .GetFiles("*.edi")
+        var files = directory.GetFiles("*.edi")
             ?.Take(_settings.BatchLimit)
             .ToList()
             ?? [];
@@ -53,10 +56,9 @@ internal partial class FileSystemService(
         var candidates = new List<Edi837Candidate>();
         foreach (var file in files)
         {
-            var bytes = Array.Empty<byte>();
             try
             {
-                bytes = await _fileSystem.File.ReadAllBytesAsync(file.FullName, cancellationToken);
+                var bytes = await _fileSystem.File.ReadAllBytesAsync(file.FullName, cancellationToken);
                 candidates.Add(
                     new()
                     {

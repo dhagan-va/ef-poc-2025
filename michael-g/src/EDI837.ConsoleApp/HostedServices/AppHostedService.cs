@@ -82,33 +82,71 @@ internal partial class AppHostedService(
             return;
         }
 
+        var batchSummary = new BatchSummary();
+
         foreach (var candidate in candidates)
         {
-            // Run ingest service within its own scope so it has its own
-            // DbContext
-            await using var scope = _scopeFactory.CreateAsyncScope();
-            var ingestion = scope.ServiceProvider.GetRequiredService<IEdi837IngestionService>();
-
-            var result = await ingestion.IngestAsync(candidate, cancellationToken);
-            var isFailure = result.IsFailure;
-
-            cancellationToken.ThrowIfCancellationRequested(); // don't fail a file on shutdown
-
-            var handleResult = await source.MarkAsHandledAsync(candidate, isFailure, cancellationToken);
-            if (handleResult.IsFailure)
+            batchSummary.IncrementFiles();
+            try
             {
-                LogMarkAsHandledIssueWarning(candidate.Name, string.Join(';', handleResult.Errors));
+                await using var scope = _scopeFactory.CreateAsyncScope();
+                var ingestion = scope.ServiceProvider.GetRequiredService<IEdi837IngestionService>();
+
+                var result = await ingestion.IngestAsync(candidate, cancellationToken);
+                cancellationToken.ThrowIfCancellationRequested();
+
+                // record the outcome before moving the file
+                if (result.IsFailure)
+                {
+                    batchSummary.IncrementFailedFiles();
+                    Console.WriteLine($"File '{candidate.Name}' failed:");
+                    OutputErrors(result.Errors);
+                }
+                else
+                {
+                    batchSummary.AddFrom(result.Value);
+                }
+
+                var handled = await source.MarkAsHandledAsync(candidate, result.IsFailure, cancellationToken);
+                if (handled.IsFailure)
+                {
+                    LogMarkAsHandledIssueWarning(candidate.Name, string.Join(';', handled.Errors));
+                }
             }
-
-            if (isFailure)
+            catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                OutputErrors(result.Errors);
-            }
-            else
-            {
-                OutputSummaries(result.Value);
+                LogServiceError($"{candidate.Name}: {ex.Message}", ex);
             }
         }
+        OutputBatchSummary(source.SourceSystem, batchSummary);
+    }
+
+    private static void OutputBatchSummary(SourceSystemCode sourceSystem, BatchSummary summary)
+    {
+        if (summary.IsEmpty)
+        {
+            return;
+        }
+
+        Console.WriteLine("========================================================================");
+        Console.WriteLine($"Summary for '{sourceSystem}' run");
+        Console.WriteLine();
+        Console.WriteLine($"Files found            : {summary.Files}");
+        Console.WriteLine($"Failed Files           : {summary.FailedFiles}");
+        Console.WriteLine($"Transactions           : {summary.Transactions}");
+        Console.WriteLine($"Duplicate Transactions : {summary.DuplicateTransactions}");
+        Console.WriteLine($"Claims Added           : {summary.ClaimsAdded}");
+        Console.WriteLine($"Duplicate Claims       : {summary.DuplicateClaims}");
+        if (summary.DuplicatePatientControlNumbers.Any())
+        {
+            Console.WriteLine("=== Duplicate Patient Control Numbers ===");
+            foreach (var dupePcn in summary.DuplicatePatientControlNumbers)
+            {
+                Console.WriteLine($"    {dupePcn}");
+            }
+        }
+        Console.WriteLine();
+        Console.WriteLine("========================================================================");
     }
 
     private static void OutputErrors(IEnumerable<string> errors)
@@ -121,34 +159,6 @@ internal partial class AppHostedService(
             foreach (var error in errors)
             {
                 Console.WriteLine($"ERROR: {error}");
-                Console.WriteLine();
-            }
-            Console.WriteLine("========================================================================");
-        }
-    }
-
-    private static void OutputSummaries(IEnumerable<ParseSummary> summaries)
-    {
-        if (summaries?.Any() ?? false)
-        {
-            Console.WriteLine("========================================================================");
-            Console.WriteLine("Summary Result:");
-            Console.WriteLine();
-            foreach (var summary in summaries)
-            {
-                Console.WriteLine($"Transaction Id         : {summary.TransactionId}");
-                Console.WriteLine($"Is Duplicate           : {summary.IsDuplicateTransaction}");
-                Console.WriteLine($"Claims Added           : {summary.InsertedClaimsCount}");
-                Console.WriteLine($"Duplicate Claims Found : {summary.DuplicateClaimsCount}");
-
-                if (summary.DuplicatePatientControlNumbers.Count > 0)
-                {
-                    Console.WriteLine("=== Duplicate Patient Control Numbers ===");
-                    foreach (var dupePcn in summary.DuplicatePatientControlNumbers)
-                    {
-                        Console.WriteLine($"{dupePcn}");
-                    }
-                }
                 Console.WriteLine();
             }
             Console.WriteLine("========================================================================");

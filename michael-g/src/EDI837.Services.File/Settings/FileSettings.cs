@@ -1,13 +1,13 @@
 ﻿using EDI837.Common.Extensions;
 using Microsoft.Extensions.Configuration;
-using EDI837.Services.FileSystem.Interfaces.Settings;
+using EDI837.Services.File.Interfaces.Settings;
 
-namespace EDI837.Services.FileSystem.Settings;
+namespace EDI837.Services.File.Settings;
 
-internal class FileSystemSettings(
+internal class FileSettings(
     IConfiguration configuration
 )
-: IFileSystemSettings
+: IFileSettings
 {
     public DirectoryInfo? SourceDirectory { get; } = configuration.ParseValue(
         dir => new DirectoryInfo(dir),

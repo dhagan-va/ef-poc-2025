@@ -7,7 +7,7 @@ A background service ingests X12 837P files from a directory or an S3 bucket, va
 ```mermaid
 graph TD
     ConsoleApp --> Services
-    ConsoleApp --> FileSystem[Services.FileSystem]
+    ConsoleApp --> FileSystem[Services.File]
     ConsoleApp --> AWS[Services.AWS]
     ConsoleApp --> Common
     Services --> Repositories[Data.Repositories]
@@ -22,7 +22,7 @@ graph TD
 |---|---|
 | `EDI837.ConsoleApp` | Host, polling service, application settings, output |
 | `EDI837.Services` | Ingestion workflow, EdiFabric access, 837P mapper |
-| `EDI837.Services.FileSystem` | Reads and moves files in a directory |
+| `EDI837.Services.File` | Reads and moves files in a directory |
 | `EDI837.Services.AWS` | Reads and moves S3 objects |
 | `EDI837.Common` | Models, interfaces, `Result`, configuration extension |
 | `EDI837.Data.Repositories` | Persistence and duplicate detection |
@@ -35,6 +35,7 @@ graph TD
 3. `Edi837IngestionService` parses each candidate in memory and validates each 837P transaction.
 4. `TS837PMapper` maps it to the domain model, and `Edi837Repository` removes duplicates and saves it.
 5. The source marks the candidate as handled, moving it to `processed` or `failed`.
+6. `BatchSummary` accumulates each result, and one summary is printed for each source's batch.
 
 ## Patterns
 

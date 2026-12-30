@@ -4,26 +4,23 @@ using Amazon.S3.Model;
 using EDI837.Common.Enums;
 using EDI837.Common.Models;
 using EDI837.Common.Services;
+using EDI837.Services.AWS.Interfaces.Factories;
 using EDI837.Services.AWS.Interfaces.Settings;
 using Microsoft.Extensions.Logging;
 
 namespace EDI837.Services.AWS.Services;
 
 internal partial class AwsService(
+    IAwsClientFactory clientFactory,
     IAwsSettings settings,
     ILogger<AwsService> logger
 ): IEdi837SourceSystemService
 {
+    private readonly IAwsClientFactory _clientFactory = clientFactory;
     private readonly IAwsSettings _settings = settings;
     private readonly ILogger _logger = logger;
-    private readonly Lazy<BasicAWSCredentials> _credentialsLazy = new(
-        () => new(settings.AccessKey, settings.SecretKey),
-        true
-    );
-    private readonly Lazy<AmazonS3Config> _amazonS3ConfigLazy = new(
-        () => new() { ServiceURL = settings.ServiceUri!.ToString(), ForcePathStyle = true },
-        true
-    );
+
+    private const string _logAwsClientNotCreatedMessage = "An AWS client could not be created.  Check that a configuration exists for AWS:AccessKey and AWS:SecretKey in the application's appsettings.json file";
 
     public bool IsEnabled { get; } = settings.IsEnabled;
 
@@ -33,16 +30,26 @@ internal partial class AwsService(
 
     public async Task<Result<IEnumerable<Edi837Candidate>>> GetNextBatchAsync(CancellationToken cancellationToken)
     {
+        if (!IsEnabled)
+        {
+            return Result.Success<IEnumerable<Edi837Candidate>>([]);
+        }
+
         var bucketName = _settings.BucketName!;
 
         LogBucketCheckInfo(bucketName);
 
         var request = new ListObjectsV2Request
         {
-            BucketName = bucketName,
+            BucketName = bucketName
         };
 
-        using var client = CreateClient();
+        using var client = _clientFactory.CreateClient();
+        if (client is null)
+        {
+            return Result.Failure<IEnumerable<Edi837Candidate>>([_logAwsClientNotCreatedMessage]);
+        }
+
         var response = await client.ListObjectsV2Async(request, cancellationToken);
         var s3Objects = response.S3Objects
             ?.Take(_settings.BatchLimit)
@@ -91,38 +98,50 @@ internal partial class AwsService(
             return Result.Failure([$"{candidate.Name} originated from {candidate.SourceSystem} and cannot be handled here"]);
         }
 
+        var bucketName = _settings.BucketName;
+        var targetBucket = isFailure
+            ? "failed"
+            : "processed";
+
         var copyRequest = new CopyObjectRequest
         {
-            SourceBucket = _settings.BucketName,
+            SourceBucket = bucketName,
             SourceKey = candidate.Name,
-            DestinationBucket = isFailure
-                ? "failed"
-                : "processed",
+            DestinationBucket = targetBucket,
             DestinationKey = candidate.Name
         };
 
-        using var client = CreateClient();
-
-        var copyResponse = await client.CopyObjectAsync(copyRequest, cancellationToken);
-
-        if (copyResponse.HttpStatusCode == System.Net.HttpStatusCode.OK)
+        using var client = _clientFactory.CreateClient();
+        if (client is null)
         {
-            var deleteRequest = new DeleteObjectRequest
-            {
-                BucketName = _settings.BucketName,
-                Key = candidate.Name
-            };
-
-            await client.DeleteObjectAsync(deleteRequest, cancellationToken);
-
-            return Result.Success();
+            return Result.Failure<IEnumerable<Edi837Candidate>>([_logAwsClientNotCreatedMessage]);
         }
 
-        return Result.Failure([$"There was an issue moving {candidate.Name}"]);
-    }
+        try
+        {
+            var copyResponse = await client.CopyObjectAsync(copyRequest, cancellationToken);
 
-    private AmazonS3Client CreateClient()
-        => new(_credentialsLazy.Value, _amazonS3ConfigLazy.Value);
+            if (copyResponse.HttpStatusCode == System.Net.HttpStatusCode.OK)
+            {
+                var deleteRequest = new DeleteObjectRequest
+                {
+                    BucketName = bucketName,
+                    Key = candidate.Name
+                };
+
+                await client.DeleteObjectAsync(deleteRequest, cancellationToken);
+
+                return Result.Success();
+            }
+
+            throw new Exception($"There was an issue moving '{candidate.Name}' from '{bucketName}' to '{targetBucket}'");
+        }
+        catch (Exception exception)
+        {
+            LogMovingExceptionError(exception.Message, exception);
+            return Result.Failure(exception);
+        }
+    }
 
     #region LoggerMessages
 
@@ -134,5 +153,8 @@ internal partial class AwsService(
 
     [LoggerMessage(EventId = 3, Level = LogLevel.Error, Message = "An error occurred while reading '{bucket}': {message}")]
     private partial void LogBucketExceptionError(string bucket, string message, Exception exception);
+
+    [LoggerMessage(EventId = 4, Level = LogLevel.Error, Message = "{message}")]
+    private partial void LogMovingExceptionError(string message, Exception exception);
     #endregion
 }

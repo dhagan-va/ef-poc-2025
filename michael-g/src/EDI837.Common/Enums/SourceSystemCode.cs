@@ -13,7 +13,7 @@ public enum SourceSystemCode
     /// <summary>
     /// The source is from a file directory
     /// </summary>
-    FileSystem = 1,
+    File = 1,
 
     /// <summary>
     /// The source is from an AWS call

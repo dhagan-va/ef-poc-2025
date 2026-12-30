@@ -17,4 +17,9 @@
     <ProjectReference Include="..\EDI837.Common\EDI837.Common.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="EDI837.Services.File.Tests" />
+    <InternalsVisibleTo Include="DynamicProxyGenAssembly2" />
+  </ItemGroup>
+  
 </Project>

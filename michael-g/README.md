@@ -81,6 +81,12 @@ Handled objects move to the `processed` or `failed` bucket.
 
 If PowerShell blocks the script, run `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass` first.
 
+## Output
+
+After each sweep that finds files, a summary is printed for each source: files found, failed files, transactions, duplicate transactions, claims added, duplicate claims and the duplicate patient control numbers. Errors are printed as they occur.
+
+A failed file is not included in the transaction and claim totals, even if some of its transactions were saved before the failure.
+
 ## Configuration
 
 Settings can come from `appsettings.json`, environment variables (use `__` in place of `:`) or the command line (`--Key value`).
@@ -104,10 +110,10 @@ Do not commit `appsettings.json`, `.env` files or keys.
 ## Tests
 
 ```powershell
-dotnet test tests/EDI837.Tests/EDI837.Services.Tests.csproj
+dotnet test EDI837.slnx
 ```
 
-The tests cover ingestion with no data, a successful ingest, and a missing or invalid license. They do not need a database.
+The tests cover ingestion, license handling and both the file and S3 sources. They do not need a database.
 
 ## Architecture
 

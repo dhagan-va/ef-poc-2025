@@ -1,6 +1,6 @@
-﻿namespace EDI837.Services.FileSystem.Interfaces.Settings;
+﻿namespace EDI837.Services.File.Interfaces.Settings;
 
-public interface IFileSystemSettings
+public interface IFileSettings
 {
     DirectoryInfo? SourceDirectory { get; }
     int BatchLimit { get; }

@@ -6,15 +6,17 @@
     <File Path="samples/837P.edi" />
   </Folder>
   <Folder Name="/src/">
-    <Project Path="src/EDI837.Common/EDI837.Common.csproj" Id="1ec9cb04-ab13-449d-a79b-225c6d61590a" />
+    <Project Path="src/EDI837.Common/EDI837.Common.csproj" />
     <Project Path="src/EDI837.ConsoleApp/EDI837.ConsoleApp.csproj" />
-    <Project Path="src/EDI837.Data.Repositories/EDI837.Data.Repositories.csproj" Id="601368c6-b9b8-401f-a175-3f9aa31add15" />
-    <Project Path="src/EDI837.Data.Sql.EfCore/EDI837.Data.Sql.EfCore.csproj" Id="51b3a018-1f8a-43ba-9575-eb8d40882e5f" />
+    <Project Path="src/EDI837.Data.Repositories/EDI837.Data.Repositories.csproj" />
+    <Project Path="src/EDI837.Data.Sql.EfCore/EDI837.Data.Sql.EfCore.csproj" />
     <Project Path="src/EDI837.Services.AWS/EDI837.Services.AWS.csproj" />
-    <Project Path="src/EDI837.Services.FileSystem/EDI837.Services.FileSystem.csproj" Id="2457621a-e112-4f9a-8302-eec8a5da8b87" />
-    <Project Path="src/EDI837.Services/EDI837.Services.csproj" Id="57e1142f-1866-45c5-a9b2-c533d7317546" />
+    <Project Path="src/EDI837.Services.File/EDI837.Services.File.csproj" />
+    <Project Path="src/EDI837.Services/EDI837.Services.csproj" />
   </Folder>
   <Folder Name="/tests/">
-    <Project Path="tests/EDI837.Tests/EDI837.Services.Tests.csproj" />
+    <Project Path="tests/EDI837.Services.AWS.Tests/EDI837.Services.AWS.Tests.csproj" />
+    <Project Path="tests/EDI837.Services.FileSystem.Tests/EDI837.Services.File.Tests.csproj" />
+    <Project Path="tests/EDI837.Services.Tests/EDI837.Services.Tests.csproj" />
   </Folder>
 </Solution>
