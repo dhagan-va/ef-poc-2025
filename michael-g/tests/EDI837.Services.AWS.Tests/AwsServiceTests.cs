@@ -202,5 +202,62 @@ public class AwsServiceTests
                 }
             );
         }
+
+        [Test]
+        public async Task Then_should_return_successfully_given_no_edi_file_found()
+        {
+            var keyName = "837.txt";
+            var bucketName = "my-bucket";
+            var fakeContent = "Sample Other file";
+            var stream = new MemoryStream(Encoding.UTF8.GetBytes(fakeContent));
+
+            var client = Mock.Of<IAmazonS3>();
+            Mock.Get(client)
+                .Setup(c => c.ListObjectsV2Async(
+                    It.IsAny<ListObjectsV2Request>(),
+                    It.IsAny<CancellationToken>()))
+                .ReturnsAsync(
+                    new ListObjectsV2Response
+                    {
+                        S3Objects = [Mock.Of<S3Object>(obj => obj.Key == keyName && obj.BucketName == bucketName)],
+                        HttpStatusCode = System.Net.HttpStatusCode.OK
+                    }
+                );
+            Mock.Get(client)
+                .Setup(c => c.GetObjectAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(
+                    Mock.Of<GetObjectResponse>(
+                        r => r.BucketName == bucketName
+                            && r.Key == keyName
+                            && r.ResponseStream == stream
+                    )
+                );
+
+            var clientFactory = Mock.Of<IAwsClientFactory>();
+            Mock.Get(clientFactory)
+                .Setup(cf => cf.CreateClient())
+                .Returns(client);
+
+            var settings = Mock.Of<IAwsSettings>(
+                s => s.ServiceUri == new Uri("http://localhost:5000")
+                    && s.IsEnabled == true
+                    && s.BucketName == bucketName
+                    && s.BatchLimit == 10
+            );
+
+            var service = CreateSystemUnderTest(clientFactory, settings);
+
+            // Act
+            var result = await service.GetNextBatchAsync(CancellationToken.None);
+
+            // Assert
+            Assert.Multiple(
+                () =>
+                {
+                    Assert.That(result.IsFailure, Is.False);
+                    Assert.That(result.Value, Is.Empty);
+                }
+            );
+        }
     }
 }

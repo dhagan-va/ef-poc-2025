@@ -51,10 +51,10 @@ internal partial class AwsService(
         }
 
         var response = await client.ListObjectsV2Async(request, cancellationToken);
-        var s3Objects = response.S3Objects
-            ?.Take(_settings.BatchLimit)
-            ?.ToList()
-            ?? [];
+        var s3Objects = (response.S3Objects ?? [])
+            .Where(s3 => s3.Key.EndsWith(".edi", StringComparison.OrdinalIgnoreCase))
+            .Take(_settings.BatchLimit)
+            .ToList();
 
         if (s3Objects.Count <= 0)
         {
