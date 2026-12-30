@@ -1,0 +1,22 @@
+<Solution>
+  <Folder Name="/docs/">
+    <File Path="docs/architecture.md" />
+  </Folder>
+  <Folder Name="/samples/">
+    <File Path="samples/837P.edi" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/EDI837.Common/EDI837.Common.csproj" />
+    <Project Path="src/EDI837.ConsoleApp/EDI837.ConsoleApp.csproj" />
+    <Project Path="src/EDI837.Data.Repositories/EDI837.Data.Repositories.csproj" />
+    <Project Path="src/EDI837.Data.Sql.EfCore/EDI837.Data.Sql.EfCore.csproj" />
+    <Project Path="src/EDI837.Services.AWS/EDI837.Services.AWS.csproj" />
+    <Project Path="src/EDI837.Services.File/EDI837.Services.File.csproj" />
+    <Project Path="src/EDI837.Services/EDI837.Services.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/EDI837.Services.AWS.Tests/EDI837.Services.AWS.Tests.csproj" />
+    <Project Path="tests/EDI837.Services.FileSystem.Tests/EDI837.Services.File.Tests.csproj" />
+    <Project Path="tests/EDI837.Services.Tests/EDI837.Services.Tests.csproj" />
+  </Folder>
+</Solution>

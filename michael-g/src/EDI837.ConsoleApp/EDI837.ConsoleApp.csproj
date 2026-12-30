@@ -1,0 +1,42 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="dotenv.net" Version="4.2.0" />
+    <PackageReference Include="dotenv.net.Configuration" Version="4.2.0" />
+    <PackageReference Include="EdiFabric" Version="11.2.0" />
+    <PackageReference Include="EdiFabric.Templates.Hipaa" Version="3.0.1" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="11.0.1" />
+    <PackageReference Include="Microsoft.Extensions.Options" Version="11.0.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="appsettings*.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update=".env*">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <ItemGroup>
+    <Folder Include="Properties\" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\EDI837.Common\EDI837.Common.csproj" />
+    <ProjectReference Include="..\EDI837.Services.AWS\EDI837.Services.AWS.csproj" />
+    <ProjectReference Include="..\EDI837.Services.File\EDI837.Services.File.csproj" />
+    <ProjectReference Include="..\EDI837.Services\EDI837.Services.csproj" />
+  </ItemGroup>
+
+</Project>
