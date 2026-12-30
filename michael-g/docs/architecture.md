@@ -32,7 +32,7 @@ graph TD
 
 1. `AppHostedService` loads the EdiFabric license, then sweeps on a timer.
 2. Each enabled `IEdi837SourceSystemService` returns a batch of candidates (name, source and raw bytes).
-3. `Edi837IngestionService` parses each candidate in memory and validates each 837P transaction.
+3. `Edi837IngestionService` parses each candidate in memory and validates each 837P transaction at the configured SNIP level (1 to 4, default 2).
 4. `TS837PMapper` maps it to the domain model, and `Edi837Repository` removes duplicates and saves it.
 5. The source marks the candidate as handled, moving it to `processed` or `failed`.
 6. `BatchSummary` accumulates each result, and one summary is printed for each source's batch.
@@ -79,4 +79,4 @@ A duplicate transaction is not saved again. In a new transaction, duplicate clai
 
 ## Next steps
 
-- Phase 3: add configurable SNIP validation levels.
+- Add test files that fail at each SNIP level.

@@ -96,6 +96,7 @@ Settings can come from `appsettings.json`, environment variables (use `__` in pl
 | `ConnectionStrings:HIPAA_5010` | none | Required |
 | `EDIFABRIC_KEY` or `--edifabric-key` | none | Required. The command-line key overrides the stored one |
 | `CACHE_REFRESH_RATE_MINUTES` | 3600 | 10 to 3600 |
+| `ValidationLevel` or `VALIDATION_LEVEL` | 2 | SNIP level 1 to 4. Unrecognized values use 2 |
 | `IntervalSeconds` | 10 | 10 to 3600 |
 | `FileSystem:IsEnabled` | false | |
 | `FileSystem:SourceDirectory` or `--source-directory` | none | Required if enabled |
@@ -125,4 +126,4 @@ See [docs/architecture.md](docs/architecture.md).
 
 ## Scope
 
-Only 837P is processed. Configurable SNIP validation levels (Phase 3) are not implemented.
+Only 837P is processed.
